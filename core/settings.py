@@ -20,10 +20,6 @@ except ImportError:
         except Exception:
             pass
 
-
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
-
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = 'django-insecure-t6z-a)1(q*o*iou-q6^&udyvahc!n3lf$=9s)92+a&floqm!r)'
 
@@ -171,11 +167,24 @@ OTP_LENGTH = 6
 # Registration Token Settings
 REGISTRATION_TOKEN_EXPIRY_MINUTES = 15
 
-
 OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '').strip()
 OPENAI_IMAGE_MODEL = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-2.5-sunburst').strip()
 OPENAI_IMAGE_QUALITY = os.getenv('OPENAI_IMAGE_QUALITY', 'high').strip()
 
+CLOUDFLARE_ACCOUNT_ID = os.getenv('CLOUDFLARE_ACCOUNT_ID', '').strip()
+CLOUDFLARE_API_TOKEN = os.getenv('CLOUDFLARE_API_TOKEN', '').strip()
+CLOUDFLARE_IMAGE_MODEL = '@cf/bytedance/stable-diffusion-xl-lightning'
+CLOUDFLARE_TEXT_MODEL = '@cf/moonshotai/kimi-k2.7-code'
+
 LOGIN_URL = 'user_dashboard:login'
 LOGIN_REDIRECT_URL = 'user_dashboard:trending'
 LOGOUT_REDIRECT_URL = 'user_dashboard:login'
+
+# Allow Razorpay Checkout popups (netbanking / 3DS / test bank simulator) to return to the page
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin-allow-popups'
+
+# Razorpay Payment Gateway Settings (never hardcode secrets here)
+RAZORPAY_KEY_ID = os.environ.get('RAZORPAY_KEY_ID', '').strip()
+RAZORPAY_KEY_SECRET = os.environ.get('RAZORPAY_KEY_SECRET', '').strip()
+RAZORPAY_WEBHOOK_SECRET = os.environ.get('RAZORPAY_WEBHOOK_SECRET', '').strip()
+RAZORPAY_CURRENCY = os.environ.get('RAZORPAY_CURRENCY', 'INR').strip() or 'INR'
