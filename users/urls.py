@@ -18,4 +18,7 @@ urlpatterns = [
     path('my-designs/<int:pk>/delete/', views.GeneratedPosterDeleteView.as_view(), name='api-my-designs-delete'),
     path('my-designs/delete/<int:pk>/', views.GeneratedPosterDeleteView.as_view(), name='api-my-designs-delete-alt'),
     path('payment/', views.PaymentAPIView.as_view(), name='api-payment'),
+    path('payment/create-order/', views.RazorpayCreateOrderAPIView.as_view(), name='api-payment-create-order'),
+    path('payment/verify/', views.RazorpayVerifyPaymentAPIView.as_view(), name='api-payment-verify'),
+    path('payment/webhook/', views.RazorpayWebhookAPIView.as_view(), name='api-payment-webhook'),
 ]

@@ -2,6 +2,8 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.utils import timezone
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
 from datetime import timedelta
 
 from rest_framework import status
@@ -98,6 +100,7 @@ class CheckSubscriptionView(APIView):
 
         try:
             subscription = profile.subscription
+            subscription.expire_if_needed()
             is_subscribed = subscription.plan_name.lower() != 'free' and not subscription.is_expired and subscription.is_active
             
             return Response({
@@ -105,7 +108,9 @@ class CheckSubscriptionView(APIView):
                 'is_subscribed': bool(is_subscribed),
                 'plan_name': subscription.plan_name,
                 'days_left': subscription.days_left,
-                'credits_available': subscription.credits_available
+                'credits_available': subscription.effective_credits_available,
+                'flex_credits_available': subscription.flex_credits_available,
+                'has_flex_credits': subscription.flex_credits_available > 0,
             }, status=status.HTTP_200_OK)
             
         except Subscription.DoesNotExist: # fallback if somehow missing
@@ -114,7 +119,9 @@ class CheckSubscriptionView(APIView):
                 'is_subscribed': False,
                 'plan_name': 'Free',
                 'days_left': 0,
-                'credits_available': 0
+                'credits_available': 0,
+                'flex_credits_available': 0,
+                'has_flex_credits': False,
             }, status=status.HTTP_200_OK)
 
 
@@ -162,7 +169,6 @@ class AuthView(APIView):
                 'message': f'{"Login" if user_exists else "Registration"} OTP sent successfully.',
                 'action': action,
                 'mobile_number': mobile,
-                'otp': otp_record_val, # Included for easier API testing
             })
 
         # ─── STEP 2: OTP provided → Verify OTP ───
@@ -553,47 +559,73 @@ class SubscriptionView(APIView):
             plan = SubscriptionPlan.objects.get(id=plan_id, is_active=True)
         except SubscriptionPlan.DoesNotExist:
             return Response({'success': False, 'message': 'Invalid or inactive plan.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if plan.price > 0:
+            return Response({
+                'success': False,
+                'error_code': 'payment_required',
+                'message': 'Paid plans and Flex Recharge packs require verified Razorpay checkout via /api/users/payment/create-order/ and /api/users/payment/verify/.',
+            }, status=status.HTTP_402_PAYMENT_REQUIRED)
             
         profile = getattr(request.user, 'profile', None)
         if not profile:
             return Response({'success': False, 'message': 'Profile not found.'}, status=status.HTTP_404_NOT_FOUND)
-            
-        subscription = getattr(profile, 'subscription', None)
-        if not subscription:
-            from .models import Subscription
-            subscription = Subscription.objects.create(profile=profile)
-            
-        subscription.plan_name = plan.name
-        subscription.credits_available += plan.credits
-        
+
+        from django.db import transaction
         from django.utils import timezone
         import datetime
-        
-        now = timezone.now()
-        # If active and not expired, extend the end date
-        if subscription.end_date and subscription.end_date > now:
-            subscription.end_date = subscription.end_date + datetime.timedelta(days=plan.duration_days)
-        else:
-            subscription.end_date = now + datetime.timedelta(days=plan.duration_days)
-            
-        subscription.is_active = True
-        subscription.save()
-        
-        # Record the transaction
-        from .models import Transaction
-        Transaction.objects.create(
-            profile=profile,
-            plan_name=plan.name,
-            transaction_type='subscription',
-            amount=plan.price,
-            status='completed',
-            payment_method='api'
-        )
-        
+        from .models import Subscription, Transaction, CreditTransactionLedger
         from .serializers import SubscriptionSerializer
+
+        now = timezone.now()
+        with transaction.atomic():
+            subscription, _ = Subscription.objects.select_for_update().get_or_create(profile=profile)
+            if plan.plan_type == 'flex_recharge':
+                subscription.flex_credits_available = (subscription.flex_credits_available or 0) + plan.credits
+                subscription.save(update_fields=['flex_credits_available', 'updated_at'])
+                tx_type = 'flex_recharge'
+                balance_after = subscription.flex_credits_available
+                reason = f"API Flex recharge purchase: {plan.name}"
+                ticket_id = f"FLEX-API-{plan.id}-{int(now.timestamp())}"
+                response_msg = 'Flex recharge credits added successfully.'
+            else:
+                subscription.plan_name = plan.name
+                subscription.credits_available += plan.credits
+
+                if subscription.end_date and subscription.end_date > now:
+                    subscription.end_date = subscription.end_date + datetime.timedelta(days=plan.duration_days)
+                else:
+                    subscription.end_date = now + datetime.timedelta(days=plan.duration_days)
+
+                subscription.is_active = True
+                subscription.save()
+                tx_type = 'subscription'
+                balance_after = subscription.credits_available
+                reason = f"API Subscription purchase: {plan.name}"
+                ticket_id = f"SUB-API-{plan.id}-{int(now.timestamp())}"
+                response_msg = 'Subscription purchased successfully.'
+
+            Transaction.objects.create(
+                profile=profile,
+                plan_name=plan.name,
+                transaction_type=tx_type,
+                amount=plan.price,
+                status='completed',
+                payment_method='api'
+            )
+
+            CreditTransactionLedger.objects.create(
+                user=request.user,
+                admin_actor=None,
+                amount_delta=plan.credits,
+                balance_after=balance_after,
+                reason=reason,
+                ticket_id=ticket_id
+            )
+
         return Response({
             'success': True,
-            'message': 'Subscription purchased successfully.',
+            'message': response_msg,
             'data': SubscriptionSerializer(subscription).data
         })
 
@@ -729,60 +761,174 @@ class PaymentAPIView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        return Response({
+            'success': False,
+            'error_code': 'deprecated_endpoint',
+            'message': 'Unverified direct payment endpoint is disabled. Use /api/users/payment/create-order/ and /api/users/payment/verify/ with Razorpay checkout.',
+        }, status=status.HTTP_410_GONE)
+
+
+class RazorpayCreateOrderAPIView(APIView):
+    """
+    POST /api/users/payment/create-order/
+    Body: { "plan_id": <int> }
+    Creates a server-priced Razorpay order for either a Flex Recharge pack or a paid Subscription plan.
+    """
+    from rest_framework.permissions import IsAuthenticated
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
         from master.models import SubscriptionPlan
-        
+        from .payments import PaymentConfigurationError, PaymentError, create_razorpay_order
+
         plan_id = request.data.get('plan_id')
-        amount = request.data.get('amount')
-        payment_mode = request.data.get('payment_mode')
-        
-        if not all([plan_id, amount, payment_mode]):
-            return Response({
-                'success': False,
-                'message': 'plan_id, amount, and payment_mode are required.'
-            }, status=status.HTTP_400_BAD_REQUEST)
-            
+        if not plan_id:
+            return Response({'success': False, 'message': 'plan_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
         try:
             plan = SubscriptionPlan.objects.get(id=plan_id, is_active=True)
         except SubscriptionPlan.DoesNotExist:
             return Response({'success': False, 'message': 'Invalid or inactive plan.'}, status=status.HTTP_404_NOT_FOUND)
-            
+
         profile = getattr(request.user, 'profile', None)
         if not profile:
             return Response({'success': False, 'message': 'Profile not found.'}, status=status.HTTP_404_NOT_FOUND)
-            
-        subscription = getattr(profile, 'subscription', None)
-        if not subscription:
-            from .models import Subscription
-            subscription = Subscription.objects.create(profile=profile)
-            
-        subscription.plan_name = plan.name
-        subscription.credits_available += plan.credits
-        
-        from django.utils import timezone
-        import datetime
-        now = timezone.now()
-        
-        if subscription.end_date and subscription.end_date > now:
-            subscription.end_date = subscription.end_date + datetime.timedelta(days=plan.duration_days)
-        else:
-            subscription.end_date = now + datetime.timedelta(days=plan.duration_days)
-            
-        subscription.is_active = True
-        subscription.save()
-        
-        from .models import Transaction
-        Transaction.objects.create(
-            profile=profile,
-            plan_name=plan.name,
-            transaction_type='subscription',
-            amount=amount,
-            status='completed',
-            payment_method=payment_mode
-        )
-        
-        from .serializers import SubscriptionSerializer
+
+        try:
+            order_data = create_razorpay_order(profile, plan, payment_source='razorpay_api')
+        except PaymentConfigurationError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except PaymentError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
         return Response({
             'success': True,
-            'message': 'Payment successful and subscription activated.',
-            'data': SubscriptionSerializer(subscription).data
-        })
+            'data': {
+                'order_id': order_data['order_id'],
+                'amount': order_data['amount'],
+                'amount_rupees': order_data['amount_rupees'],
+                'currency': order_data['currency'],
+                'key_id': order_data['key_id'],
+                'plan': order_data['plan'],
+                'prefill': order_data['prefill'],
+            },
+        }, status=status.HTTP_201_CREATED)
+
+
+class RazorpayVerifyPaymentAPIView(APIView):
+    """
+    POST /api/users/payment/verify/
+    Body: { "razorpay_order_id", "razorpay_payment_id", "razorpay_signature" }
+    Verifies HMAC signature and idempotently credits Flex or Normal wallet.
+    """
+    from rest_framework.permissions import IsAuthenticated
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from .models import Transaction
+        from .payments import (
+            PaymentConfigurationError,
+            PaymentOrderNotFoundError,
+            PaymentSignatureError,
+            fulfill_transaction_atomic,
+            mark_transaction_failed,
+            verify_checkout_signature,
+        )
+        from .serializers import SubscriptionSerializer
+
+        order_id = (request.data.get('razorpay_order_id') or request.data.get('order_id') or '').strip()
+        payment_id = (request.data.get('razorpay_payment_id') or request.data.get('payment_id') or '').strip()
+        signature = (request.data.get('razorpay_signature') or request.data.get('signature') or '').strip()
+
+        profile = getattr(request.user, 'profile', None)
+        if not profile:
+            return Response({'success': False, 'message': 'Profile not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        if not Transaction.objects.filter(razorpay_order_id=order_id, profile=profile).exists():
+            return Response({'success': False, 'message': 'Order not found for your account.'}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            verify_checkout_signature(order_id, payment_id, signature)
+            tx, subscription, newly_fulfilled = fulfill_transaction_atomic(
+                razorpay_order_id=order_id,
+                razorpay_payment_id=payment_id,
+                signature=signature,
+                payment_method='razorpay_api',
+            )
+        except PaymentConfigurationError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except PaymentSignatureError as exc:
+            mark_transaction_failed(order_id, reason=str(exc), razorpay_payment_id=payment_id)
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except PaymentOrderNotFoundError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_404_NOT_FOUND)
+
+        return Response({
+            'success': True,
+            'already_processed': not newly_fulfilled,
+            'message': 'Payment verified and credits added successfully.' if newly_fulfilled else 'Payment already verified.',
+            'transaction_type': tx.transaction_type,
+            'data': SubscriptionSerializer(subscription).data,
+        }, status=status.HTTP_200_OK)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class RazorpayWebhookAPIView(APIView):
+    """
+    POST /api/users/payment/webhook/
+    Verified strictly via X-Razorpay-Signature against raw request.body.
+    Handles payment.captured, order.paid, and payment.failed idempotently.
+    """
+    from rest_framework.permissions import AllowAny
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        import json as _json
+        from .payments import (
+            PaymentConfigurationError,
+            PaymentOrderNotFoundError,
+            PaymentSignatureError,
+            fulfill_transaction_atomic,
+            mark_transaction_failed,
+            verify_webhook_signature,
+        )
+
+        received_sig = request.headers.get('X-Razorpay-Signature', '')
+        raw_body = request.body
+        try:
+            verify_webhook_signature(raw_body, received_sig)
+        except PaymentConfigurationError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except PaymentSignatureError as exc:
+            return Response({'success': False, 'message': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            event_payload = _json.loads(raw_body.decode('utf-8'))
+        except (ValueError, UnicodeDecodeError):
+            return Response({'success': False, 'message': 'Invalid webhook JSON.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        event = event_payload.get('event', '')
+        payment_entity = (event_payload.get('payload', {}).get('payment', {}).get('entity') or {})
+        order_entity = (event_payload.get('payload', {}).get('order', {}).get('entity') or {})
+
+        order_id = payment_entity.get('order_id') or order_entity.get('id') or ''
+        payment_id = payment_entity.get('id') or ''
+
+        if event in {'payment.captured', 'order.paid'} and order_id:
+            try:
+                _, _, newly_fulfilled = fulfill_transaction_atomic(
+                    razorpay_order_id=order_id,
+                    razorpay_payment_id=payment_id,
+                    signature=received_sig,
+                    payment_method='razorpay_webhook',
+                )
+                return Response({'success': True, 'event': event, 'newly_fulfilled': newly_fulfilled})
+            except PaymentOrderNotFoundError:
+                return Response({'success': True, 'ignored': True, 'reason': 'Order not found locally.'})
+        elif event == 'payment.failed' and order_id:
+            reason = payment_entity.get('error_description') or 'Payment failed'
+            mark_transaction_failed(order_id, reason=reason, razorpay_payment_id=payment_id)
+            return Response({'success': True, 'event': event})
+
+        return Response({'success': True, 'ignored': True, 'event': event})
