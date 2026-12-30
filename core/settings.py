@@ -171,11 +171,6 @@ OPENAI_API_KEY = os.getenv('OPENAI_API_KEY', '').strip()
 OPENAI_IMAGE_MODEL = os.getenv('OPENAI_IMAGE_MODEL', 'gpt-image-2.5-sunburst').strip()
 OPENAI_IMAGE_QUALITY = os.getenv('OPENAI_IMAGE_QUALITY', 'high').strip()
 
-CLOUDFLARE_ACCOUNT_ID = os.getenv('CLOUDFLARE_ACCOUNT_ID', '').strip()
-CLOUDFLARE_API_TOKEN = os.getenv('CLOUDFLARE_API_TOKEN', '').strip()
-CLOUDFLARE_IMAGE_MODEL = '@cf/bytedance/stable-diffusion-xl-lightning'
-CLOUDFLARE_TEXT_MODEL = '@cf/moonshotai/kimi-k2.7-code'
-
 LOGIN_URL = 'user_dashboard:login'
 LOGIN_REDIRECT_URL = 'user_dashboard:trending'
 LOGOUT_REDIRECT_URL = 'user_dashboard:login'
