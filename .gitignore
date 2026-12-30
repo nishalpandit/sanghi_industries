@@ -37,3 +37,6 @@ conn.sqlite3.db
 Thumbs.db
 Desktop.ini
 *.zip
+
+# Local browser/provider verification artifacts
+artifacts/face-preservation/

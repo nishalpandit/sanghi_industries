@@ -40,3 +40,27 @@ A Django web application for creating and downloading customized business market
 
 6. Run the local development server:
    python manage.py runserver
+
+## Reference-guided AI Poster Generation
+
+Upload up to eight photos to guide poster generation. There are no manual face-cropping, bounding-box, or compositing controls; the system forwards normalized photos directly to OpenAI's image edits endpoint as identity references.
+
+The entire poster—including people, faces, bodies, clothing, lighting, background, and typography—is generated together as a cohesive artwork. No synthetic face cutouts or pasted rectangular patches are composited onto the generated image.
+
+Key capabilities:
+- Support for up to 8 uploaded reference images (single portraits, group photos, products, logos).
+- Prompt engineering instructs the AI model to preserve recognizable identities and keep each face associated with the correct body in group photos.
+- Automatic credit accounting: exactly 1 credit is deducted per successful generation via an atomic database transaction. Failed or rejected requests never deduct credits.
+- Provider safety rejections are handled transparently with provider request IDs, distinct from application errors.
+
+### API Endpoint
+
+`POST /user-dashboard/ai-generation/generate/`
+- `prompt`: Text description of the poster.
+- `aspect_ratio`: One of `1:1`, `9:16`, `16:9`, `4:5`, `3:4`, `A4`.
+- `event_type`: Optional occasion (`birthday`, `wedding`, `festival`, `political`, `business`, `other`).
+- `color_theme`: Optional custom RGB palette description.
+- `reference_images`: Up to 8 uploaded files (repeated multipart key `reference_images` or `reference_image`).
+  Limits: 10 MB per file, 30 MB total, JPEG/PNG/WebP, up to 25 megapixels per image.
+
+Verification: `python manage.py test`.
