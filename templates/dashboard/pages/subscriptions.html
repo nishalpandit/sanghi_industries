@@ -214,15 +214,21 @@
                 <h4 class="plan-name">{{ plan.name }}</h4>
                 <div class="plan-price">₹{{ plan.price|floatformat:0 }} <span>/ {{ plan.duration_days }} Days</span></div>
                 
-                <div class="plan-stats">
+            <div class="plan-stats">
                   <div class="plan-stat">
                     <span class="plan-stat-value">{{ plan.credits }}</span>
-                    <span class="plan-stat-label">Credits</span>
+                    <span class="plan-stat-label">{% if plan.plan_type == 'flex_recharge' %}Flex Imgs{% else %}Credits{% endif %}</span>
                   </div>
                   <div class="plan-stat">
-                    <span class="plan-stat-value">{{ plan.duration_days }}</span>
-                    <span class="plan-stat-label">Days Valid</span>
+                    <span class="plan-stat-value">{% if plan.plan_type == 'flex_recharge' and plan.duration_days == 0 %}∞{% else %}{{ plan.duration_days }}{% endif %}</span>
+                    <span class="plan-stat-label">{% if plan.plan_type == 'flex_recharge' and plan.duration_days == 0 %}No Expiry{% else %}Days Valid{% endif %}</span>
                   </div>
+                </div>
+
+                <div style="margin-bottom:8px;">
+                  <span class="badge {% if plan.plan_type == 'flex_recharge' %}badge-info{% else %}badge-primary{% endif %}" style="font-size:10px;text-transform:uppercase;letter-spacing:0.4px;">
+                    {% if plan.plan_type == 'flex_recharge' %}Flex Recharge (No Sub){% else %}Normal Subscription{% endif %}
+                  </span>
                 </div>
 
                 <div class="plan-divider"></div>
@@ -237,7 +243,7 @@
                   {% endif %}
                 </ul>
                 
-                <button class="btn btn-primary" style="width:100%; border-radius:8px; padding:10px; font-weight:600; font-size:14px; margin-top:auto; box-shadow:0 2px 8px rgba(var(--primary-rgb), 0.2);" onclick="editPlan({{ plan.id }}, '{{ plan.name|escapejs }}', `{{ plan.features|join:'\n'|escapejs }}`, {{ plan.price }}, {{ plan.duration_days }}, {{ plan.credits }}, {{ plan.is_active|yesno:'true,false' }})">
+                <button class="btn btn-primary" style="width:100%; border-radius:8px; padding:10px; font-weight:600; font-size:14px; margin-top:auto; box-shadow:0 2px 8px rgba(var(--primary-rgb), 0.2);" onclick="editPlan({{ plan.id }}, '{{ plan.name|escapejs }}', `{{ plan.features|join:'\n'|escapejs }}`, {{ plan.price }}, {{ plan.duration_days }}, {{ plan.credits }}, {{ plan.is_active|yesno:'true,false' }}, '{{ plan.plan_type|escapejs }}')">
                   <i class="fas fa-pen" style="margin-right:8px;"></i> Edit Plan
                 </button>
               </div>
@@ -253,11 +259,20 @@
           <div class="card-header">
             <h3><i class="fas fa-receipt" style="color:var(--info);margin-right:8px"></i>Recent Transactions</h3>
             <div style="display:flex;gap:8px">
-              <select class="form-select" style="width:auto;min-width:130px">
-                <option>All Types</option><option>Subscription</option><option>Renewal</option><option>Upgrade</option><option>Refund</option>
+              <select id="txTypeFilter" class="form-select" style="width:auto;min-width:140px" onchange="filterRecentTransactions()">
+                <option value="">All Types</option>
+                <option value="flex recharge">Flex Recharge</option>
+                <option value="subscription">Subscription</option>
+                <option value="renewal">Renewal</option>
+                <option value="upgrade">Upgrade</option>
+                <option value="refund">Refund</option>
               </select>
-              <select class="form-select" style="width:auto;min-width:130px">
-                <option>All Status</option><option>Completed</option><option>Pending</option><option>Failed</option><option>Refunded</option>
+              <select id="txStatusFilter" class="form-select" style="width:auto;min-width:130px" onchange="filterRecentTransactions()">
+                <option value="">All Status</option>
+                <option value="completed">Completed</option>
+                <option value="pending">Pending</option>
+                <option value="failed">Failed</option>
+                <option value="refunded">Refunded</option>
               </select>
             </div>
           </div>
@@ -339,6 +354,13 @@
                 <input type="text" name="name" id="planName" class="form-control" required>
               </div>
               <div class="form-group">
+                <label class="form-label">Plan Type <span style="color:var(--danger)">*</span></label>
+                <select name="plan_type" id="planType" class="form-control" required>
+                  <option value="subscription">Subscription (Normal Image Generation)</option>
+                  <option value="flex_recharge">Flex Recharge (Flex Only — No Subscription)</option>
+                </select>
+              </div>
+              <div class="form-group">
                 <label class="form-label">Features</label>
                 <textarea name="features" id="planFeatures" class="form-control" rows="4" placeholder="Enter one feature per line"></textarea>
                 <small style="color:var(--text-light); font-size:12px; margin-top:4px; display:block;">Enter each feature on a new line</small>
@@ -350,7 +372,8 @@
                 </div>
                 <div class="form-group">
                   <label class="form-label">Duration (Days) <span style="color:var(--danger)">*</span></label>
-                  <input type="number" name="duration_days" min="1" id="planDuration" class="form-control" value="30" required>
+                  <input type="number" name="duration_days" min="0" id="planDuration" class="form-control" value="30" required>
+                  <small style="color:var(--text-light); font-size:11px;">Use 0 for no-expiry Flex Recharge packs</small>
                 </div>
               </div>
               <div class="form-group" style="margin-top:16px;">
@@ -406,9 +429,24 @@
       }
     }
 
+    function filterRecentTransactions() {
+      const typeVal = (document.getElementById('txTypeFilter')?.value || '').toLowerCase();
+      const statusVal = (document.getElementById('txStatusFilter')?.value || '').toLowerCase();
+      document.querySelectorAll('#transactionsBody tr').forEach(tr => {
+        const cells = tr.querySelectorAll('td');
+        if (cells.length < 6) return;
+        const rowType = (cells[3].innerText || '').trim().toLowerCase();
+        const rowStatus = (cells[5].innerText || '').trim().toLowerCase();
+        const matchType = !typeVal || rowType === typeVal;
+        const matchStatus = !statusVal || rowStatus === statusVal;
+        tr.style.display = (matchType && matchStatus) ? '' : 'none';
+      });
+    }
+
     function openPlanModal() {
       document.getElementById('planId').value = '';
       document.getElementById('planName').value = '';
+      document.getElementById('planType').value = 'subscription';
       document.getElementById('planFeatures').value = '';
       document.getElementById('planPrice').value = '0.00';
       document.getElementById('planDuration').value = '30';
@@ -423,9 +461,10 @@
       }
     }
 
-    function editPlan(id, name, features, price, duration, credits, active) {
+    function editPlan(id, name, features, price, duration, credits, active, planType) {
       document.getElementById('planId').value = id;
       document.getElementById('planName').value = name;
+      document.getElementById('planType').value = planType || 'subscription';
       document.getElementById('planFeatures').value = features;
       document.getElementById('planPrice').value = price;
       document.getElementById('planDuration').value = duration;
@@ -439,5 +478,43 @@
         document.getElementById('planModal').style.display = 'flex';
       }
     }
+    const SubscriptionManager = {
+      exportTransactions(format) {
+        const rows = document.querySelectorAll('#transactionsBody tr');
+        const data = [];
+        rows.forEach(tr => {
+          const cells = tr.querySelectorAll('td');
+          if (cells.length >= 8) {
+            data.push({
+              transaction_id: cells[0].innerText.trim(),
+              user: cells[1].innerText.replace(/\n/g, ' ').trim(),
+              plan: cells[2].innerText.trim(),
+              type: cells[3].innerText.trim(),
+              amount: cells[4].innerText.trim(),
+              status: cells[5].innerText.trim(),
+              payment_method: cells[6].innerText.trim(),
+              date: cells[7].innerText.trim()
+            });
+          }
+        });
+        if (!data.length) {
+          Toast.show('No transactions available to export.', 'info');
+          return;
+        }
+        if (typeof ExportManager !== 'undefined') {
+          ExportManager.toCSV(data, 'subscription_transactions_' + new Date().toISOString().slice(0, 10));
+        } else {
+          const headers = Object.keys(data[0]);
+          const csv = [headers.join(','), ...data.map(r => headers.map(h => `"${r[h] || ''}"`).join(','))].join('\n');
+          const blob = new Blob([csv], { type: 'text/csv' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'subscription_transactions.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      }
+    };
   </script>
 {% endblock %}

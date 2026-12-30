@@ -99,24 +99,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script id="kits-data" type="application/json">
-{
-  {% for profile in profiles %}
-  "{{ profile.id }}": [
-    {% for kit in profile.brand_kits.all %}
-    {
-      "name": "{{ kit.name|escapejs }}",
-      "phone_number": "{{ kit.phone_number|escapejs }}",
-      "email": "{{ kit.email|escapejs }}",
-      "website": "{{ kit.website|escapejs }}",
-      "colors": [{% for color in kit.brand_colors %}"{{ color|escapejs }}"{% if not forloop.last %},{% endif %}{% endfor %}],
-      "logo_url": "{% if kit.logo %}{{ kit.logo.url }}{% endif %}"
-    }{% if not forloop.last %},{% endif %}
-    {% endfor %}
-  ]{% if not forloop.last %},{% endif %}
-  {% endfor %}
-}
-</script>
+<script id="kits-data" type="application/json">{{ kits_json|safe }}</script>
 <script>
 function viewBrandKits(profileId) {
   const dataText = document.getElementById('kits-data').textContent;

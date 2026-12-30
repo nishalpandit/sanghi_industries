@@ -73,6 +73,43 @@ const Toast = {
       toast.style.transition = 'all 0.3s ease';
       setTimeout(() => toast.remove(), 300);
     }, duration);
+  },
+  confirm(message, onConfirm, options = {}) {
+    if (!this.container) this.init();
+    const existing = document.querySelector('.toast-confirm');
+    if (existing) existing.remove();
+
+    const toast = document.createElement('div');
+    toast.className = 'toast toast-confirm';
+    toast.style.cssText = 'background:#ffffff;border:1px solid #fee2e2;box-shadow:0 10px 25px -5px rgba(0,0,0,0.18);padding:14px 18px;border-radius:10px;display:flex;flex-direction:column;gap:10px;min-width:320px;max-width:380px;';
+    
+    toast.innerHTML = `
+      <div style="display:flex;align-items:flex-start;gap:10px;">
+        <i class="fas fa-exclamation-triangle" style="color:#ef4444;font-size:1.15rem;margin-top:2px;flex-shrink:0;"></i>
+        <div style="flex:1;">
+          <div style="font-weight:700;color:#0f172a;font-size:0.88rem;">${options.title || 'Confirm Action'}</div>
+          <div style="font-size:0.8rem;color:#475569;margin-top:3px;line-height:1.4;">${message}</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+        <button type="button" class="btn-toast-cancel" style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;padding:6px 12px;border-radius:6px;font-size:0.78rem;font-weight:600;cursor:pointer;">Cancel</button>
+        <button type="button" class="btn-toast-action" style="background:#ef4444;color:#ffffff;border:1px solid #dc2626;padding:6px 14px;border-radius:6px;font-size:0.78rem;font-weight:600;cursor:pointer;">${options.confirmText || 'Confirm'}</button>
+      </div>
+    `;
+
+    toast.querySelector('.btn-toast-cancel').onclick = () => {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateX(100%)';
+      toast.style.transition = 'all 0.25s ease';
+      setTimeout(() => toast.remove(), 250);
+    };
+
+    toast.querySelector('.btn-toast-action').onclick = () => {
+      toast.remove();
+      if (typeof onConfirm === 'function') onConfirm();
+    };
+
+    this.container.appendChild(toast);
   }
 };
 
@@ -80,16 +117,28 @@ const Toast = {
 const Modal = {
   open(id) {
     const o = document.getElementById(id);
-    if (o) { o.classList.add('active'); document.body.style.overflow = 'hidden'; }
+    if (o) {
+      o.classList.add('active');
+      o.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
   },
   close(id) {
     const o = document.getElementById(id);
-    if (o) { o.classList.remove('active'); document.body.style.overflow = ''; }
+    if (o) {
+      o.classList.remove('active');
+      o.style.display = 'none';
+      document.body.style.overflow = '';
+    }
   },
   init() {
     document.querySelectorAll('.modal-overlay').forEach(o => {
       o.addEventListener('click', (e) => {
-        if (e.target === o) { o.classList.remove('active'); document.body.style.overflow = ''; }
+        if (e.target === o) {
+          o.classList.remove('active');
+          o.style.display = 'none';
+          document.body.style.overflow = '';
+        }
       });
     });
   }

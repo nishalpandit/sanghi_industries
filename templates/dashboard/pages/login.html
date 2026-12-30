@@ -233,36 +233,6 @@
       transform: scale(1);
     }
 
-    .forgot-password {
-      color: var(--text-muted);
-      text-decoration: none;
-      transition: all 0.3s ease;
-      position: relative;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.8);
-    }
-
-    .forgot-password::after {
-      content: '';
-      position: absolute;
-      width: 100%;
-      transform: scaleX(0);
-      height: 1px;
-      bottom: -2px;
-      left: 0;
-      background-color: #fff;
-      transform-origin: bottom right;
-      transition: transform 0.3s cubic-bezier(0.86, 0, 0.07, 1);
-    }
-
-    .forgot-password:hover {
-      color: var(--text-main);
-    }
-
-    .forgot-password:hover::after {
-      transform: scaleX(1);
-      transform-origin: bottom left;
-    }
-
     .btn-login {
       width: 100%;
       background: linear-gradient(135deg, #ffffff 0%, #e0e0e0 100%);
@@ -396,7 +366,6 @@
           <input type="checkbox" id="show-password-cb">
           Show password
         </label>
-        <a href="#" class="forgot-password">Forgot password?</a>
       </div>
 
       <button type="submit" class="btn-login">

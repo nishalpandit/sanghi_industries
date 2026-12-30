@@ -1,126 +1,261 @@
 {% extends 'dashboard/base.html' %}
 {% load static %}
+
 {% block content %}
-<div class="page-header">
+<div class="page-header" style="margin-bottom: 24px;">
   <div>
-    <h1>User Management</h1>
-    <div class="breadcrumb"><a href="{% url 'dashboard' %}">Dashboard</a><i class="fas fa-chevron-right"></i><span>Users</span></div>
+    <h1 style="font-size: 1.75rem; font-weight: 800; color: #0f172a; margin: 0 0 4px;">User Control Center</h1>
+    <div class="breadcrumb" style="font-size: 0.85rem; color: #64748b;">
+      <a href="{% url 'dashboard' %}" style="color: #64748b; text-decoration: none;">Dashboard</a>
+      <i class="fas fa-chevron-right" style="font-size: 0.7rem; margin: 0 6px;"></i>
+      <span style="color: #4f46e5; font-weight: 600;">Customers</span>
+    </div>
   </div>
-  <div class="page-actions">
-    <button class="btn btn-secondary" onclick="UserManager.exportUsers('csv')"><i class="fas fa-download"></i> Export CSV</button>
-    <button class="btn btn-primary" onclick="Modal.open('addUserModal')"><i class="fas fa-user-plus"></i> Add User</button>
+  <div class="page-actions" style="display: flex; gap: 12px; align-items: center;">
+    <a href="{% url 'users_export_csv' %}?search={{ current_search|urlencode }}&status={{ current_status|urlencode }}&plan={{ current_plan|urlencode }}&credits={{ current_credits|urlencode }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 8px; text-decoration: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 0.875rem;">
+      <i class="fas fa-file-csv" style="color: #10b981;"></i> Export CSV
+    </a>
+    <button class="btn btn-primary" onclick="Modal.open('addUserModal')" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; background: #4f46e5; border-color: #4f46e5; color: #fff;">
+      <i class="fas fa-user-plus"></i> Add Customer
+    </button>
   </div>
 </div>
 
-<!-- Stats -->
-<div class="stats-grid">
-  <div class="stat-card primary">
-    <div class="stat-info">
-      <h3>Total Users</h3>
-      <div class="stat-value">{{ total_users|default:"0" }}</div>
-      <div class="stat-change positive"><i class="fas fa-arrow-up"></i> {{ total_users_change|default:"0" }}%</div>
+<!-- Executive KPI Strip -->
+<div class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px;">
+  <div class="stat-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 700; margin-bottom: 4px;">Registered Customers</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: #0f172a;" id="kpiTotalUsers">{{ total_users|default:"0" }}</div>
+      <div style="font-size: 0.75rem; color: #10b981; font-weight: 600; margin-top: 2px;"><i class="fas fa-check-circle"></i> Active Lifetime Base</div>
     </div>
-    <div class="stat-icon primary"><i class="fas fa-users"></i></div>
-  </div>
-  <div class="stat-card success">
-    <div class="stat-info">
-      <h3>Active Users</h3>
-      <div class="stat-value">{{ active_users|default:"0" }}</div>
-      <div class="stat-change positive"><i class="fas fa-arrow-up"></i> {{ active_users_change|default:"0" }}%</div>
+    <div style="width: 44px; height: 44px; border-radius: 10px; background: #e0e7ff; color: #4f46e5; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+      <i class="fas fa-users"></i>
     </div>
-    <div class="stat-icon success"><i class="fas fa-user-check"></i></div>
   </div>
-  <div class="stat-card info">
-    <div class="stat-info">
-      <h3>New This Month</h3>
-      <div class="stat-value">{{ new_users_month|default:"0" }}</div>
-      <div class="stat-change positive"><i class="fas fa-arrow-up"></i> {{ new_users_month_change|default:"0" }}%</div>
-    </div>
-    <div class="stat-icon info"><i class="fas fa-user-plus"></i></div>
-  </div>
-  <div class="stat-card danger">
-    <div class="stat-info">
-      <h3>Suspended</h3>
-      <div class="stat-value">{{ suspended_users|default:"0" }}</div>
-      <div class="stat-change negative"><i class="fas fa-arrow-down"></i> {{ suspended_users_change|default:"0" }}%</div>
-    </div>
-    <div class="stat-icon danger"><i class="fas fa-user-slash"></i></div>
-  </div>
-</div>
 
-<!-- Filters & Table -->
-<div class="card">
-  <div class="card-header">
-    <h3>All Users <span style="font-weight:400;color:var(--text-muted);font-size:0.8rem">(<span id="totalUsersCount">0</span> results)</span></h3>
-  </div>
-  <div class="card-body">
-    <div class="user-filters">
-      <div class="search-input" style="position:relative;flex:1;min-width:200px">
-        <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-size:0.8rem"></i>
-        <input type="text" id="userSearch" class="form-control" placeholder="Search by name, email, or ID..." style="padding-left:36px">
+  <div class="stat-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 700; margin-bottom: 4px;">Active vs Suspended</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: #0f172a;">
+        <span style="color: #10b981;" id="kpiActiveUsers">{{ active_users|default:"0" }}</span>
+        <span style="font-size: 1rem; color: #94a3b8; font-weight: 500;"> / </span>
+        <span style="color: #f59e0b;" id="kpiSuspendedUsers">{{ suspended_users|default:"0" }}</span>
       </div>
-      <select id="statusFilter" class="form-select">
-        <option value="">All Status</option>
-        <option value="active">Active</option>
-        <option value="inactive">Inactive</option>
-        <option value="suspended">Suspended</option>
-      </select>
-      <select id="subscriptionFilter" class="form-select">
-        <option value="">All Plans</option>
-        <option value="Free">Free</option>
-        <option value="Basic">Basic</option>
-        <option value="Pro">Pro</option>
-        <option value="Enterprise">Enterprise</option>
-      </select>
-      <button class="btn btn-secondary btn-sm" onclick="UserManager.exportUsers('json')"><i class="fas fa-file-export"></i> JSON</button>
+      <div style="font-size: 0.75rem; color: #64748b; font-weight: 600; margin-top: 2px;">Active / Suspended Tiers</div>
     </div>
+    <div style="width: 44px; height: 44px; border-radius: 10px; background: #dcfce7; color: #10b981; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+      <i class="fas fa-user-shield"></i>
+    </div>
+  </div>
 
-    <div class="table-container">
-      <table class="data-table">
+  <div class="stat-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 700; margin-bottom: 4px;">Platform Wallet Credits</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: #4f46e5;" id="kpiWalletCredits">{{ kpi_wallet_credits|default:"0" }}</div>
+      <div style="font-size: 0.75rem; color: #64748b; font-weight: 600; margin-top: 2px;">Aggregate Remaining Balance</div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 10px; background: #ede9fe; color: #7c3aed; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+      <i class="fas fa-coins"></i>
+    </div>
+  </div>
+
+  <div class="stat-card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; font-weight: 700; margin-bottom: 4px;">Posters Generated</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: #0f172a;">{{ kpi_lifetime_posters|default:"0" }}</div>
+      <div style="font-size: 0.75rem; color: #10b981; font-weight: 600; margin-top: 2px;">Lifetime Completed Designs</div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 10px; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.2rem;">
+      <i class="fas fa-magic"></i>
+    </div>
+  </div>
+</div>
+
+<!-- Filters & Table Card -->
+<div class="card" style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.04); overflow: hidden;">
+  <div class="card-header" style="padding: 16px 20px; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+    <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700; color: #0f172a;">
+      Customer Directory
+      <span style="font-weight: 400; color: #64748b; font-size: 0.85rem; margin-left: 6px;">
+        ({{ page_obj.paginator.count }} active records)
+      </span>
+    </h3>
+  </div>
+
+  <div class="card-body" style="padding: 16px 20px;">
+    <!-- Server-Side Filter Form -->
+    <form method="GET" action="{% url 'users' %}" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 20px;">
+      <div style="position: relative; flex: 2; min-width: 220px;">
+        <i class="fas fa-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 0.85rem;"></i>
+        <input type="text" name="search" class="form-control" placeholder="Search by name, phone, email, or company..." value="{{ current_search }}" style="padding-left: 36px; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.875rem;">
+      </div>
+
+      <select name="status" class="form-select" style="flex: 1; min-width: 140px; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.875rem;">
+        <option value="">Status: All</option>
+        <option value="active" {% if current_status == 'active' %}selected{% endif %}>Active</option>
+        <option value="suspended" {% if current_status == 'suspended' %}selected{% endif %}>Suspended</option>
+      </select>
+
+      <select name="plan" class="form-select" style="flex: 1; min-width: 140px; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.875rem;">
+        <option value="">Plan: All</option>
+        {% for plan in subscription_plans %}
+        <option value="{{ plan.name }}" {% if current_plan == plan.name %}selected{% endif %}>{{ plan.name }}</option>
+        {% endfor %}
+      </select>
+
+      <select name="credits" class="form-select" style="flex: 1; min-width: 140px; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.875rem;">
+        <option value="">Credits: All</option>
+        <option value="zero" {% if current_credits == 'zero' %}selected{% endif %}>Zero Credits (0)</option>
+        <option value="low" {% if current_credits == 'low' %}selected{% endif %}>Low (1 - 10)</option>
+        <option value="unlimited" {% if current_credits == 'unlimited' %}selected{% endif %}>High (&gt; 50)</option>
+      </select>
+
+      <button type="submit" class="btn btn-primary" style="height: 40px; padding: 0 18px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; background: #4f46e5; border-color: #4f46e5; color: #fff;">
+        <i class="fas fa-filter" style="margin-right: 6px;"></i> Filter
+      </button>
+
+      {% if current_search or current_status or current_plan or current_credits %}
+      <a href="{% url 'users' %}" class="btn btn-outline" style="height: 40px; line-height: 38px; padding: 0 14px; border-radius: 8px; font-weight: 600; font-size: 0.875rem; color: #64748b; border: 1px solid #cbd5e1; text-decoration: none;">
+        Clear
+      </a>
+      {% endif %}
+    </form>
+
+    <div class="table-container" style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px;">
+      <table class="data-table" style="width: 100%; border-collapse: collapse; font-size: 0.875rem; text-align: left;">
         <thead>
-          <tr>
-            <th>User</th>
-            <th>Status</th>
-            <th>Plan</th>
-            <th>Posters</th>
-            <th>Registered</th>
-            <th>Last Active</th>
-            <th>Actions</th>
+          <tr style="background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #475569; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">
+            <th style="padding: 12px 16px;">User Identity</th>
+            <th style="padding: 12px 14px;">Subscription Tier</th>
+            <th style="padding: 12px 14px;">Credits Management</th>
+            <th style="padding: 12px 14px; text-align: center;">Usage Metrics</th>
+            <th style="padding: 12px 14px;">Account Status</th>
+            <th style="padding: 12px 14px;">Joined &amp; Last Active</th>
+            <th style="padding: 12px 16px; text-align: right;">Actions</th>
           </tr>
         </thead>
         <tbody id="usersTableBody">
           {% for profile in profiles %}
-          <tr>
-            <td>
-              <div style="display:flex;align-items:center;gap:12px">
+          <tr id="user-row-{{ profile.id }}" style="border-bottom: 1px solid #f1f5f9; transition: background 0.15s ease;">
+            <!-- User Identity -->
+            <td style="padding: 12px 16px;">
+              <div style="display: flex; align-items: center; gap: 12px;">
                 {% if profile.profile_picture %}
-                <img src="{{ profile.profile_picture.url }}" alt="{{ profile.user.first_name }}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--border-light);box-shadow:0 2px 8px rgba(0,0,0,0.08);flex-shrink:0;">
+                <img src="{{ profile.profile_picture.url }}" alt="{{ profile.user.first_name }}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; border: 1px solid #e2e8f0; flex-shrink: 0;">
                 {% else %}
-                <img src="https://ui-avatars.com/api/?name={{ profile.user.first_name|default:profile.user.username|default:'U'|urlencode }}&background=7C3AED&color=fff&size=128&bold=true" alt="{{ profile.user.first_name }}" style="width:44px;height:44px;border-radius:50%;object-fit:cover;border:2px solid var(--border-light);box-shadow:0 2px 8px rgba(0,0,0,0.08);flex-shrink:0;">
+                <img src="https://ui-avatars.com/api/?name={{ profile.user.first_name|default:profile.user.username|default:'U'|urlencode }}&background=6366F1&color=fff&size=128&bold=true" alt="{{ profile.user.first_name }}" style="width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex-shrink: 0;">
                 {% endif %}
                 <div>
-                  <div style="font-weight:600;color:var(--text-primary)">{{ profile.user.first_name }} {{ profile.user.last_name }}</div>
-                  <div style="font-size:0.75rem;color:var(--text-muted)">{{ profile.user.email }} | {{ profile.mobile_number }}</div>
+                  <div style="font-weight: 700; color: #0f172a; font-size: 0.92rem;">
+                    {{ profile.user.first_name }} {{ profile.user.last_name }}
+                    <span style="font-family: monospace; font-size: 0.72rem; color: #64748b; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; margin-left: 4px;">USR-{{ profile.id|stringformat:"04d" }}</span>
+                  </div>
+                  <div style="font-size: 0.78rem; color: #64748b; font-family: monospace; margin-top: 1px;">
+                    {{ profile.mobile_number }} &bull; {{ profile.user.email|default:"No email registered" }}
+                  </div>
+                  {% if profile.business_name %}
+                  <div style="font-size: 0.74rem; color: #4f46e5; font-weight: 500; margin-top: 2px;">
+                    <i class="fas fa-building" style="font-size: 0.68rem; margin-right: 3px;"></i>{{ profile.business_name }}
+                  </div>
+                  {% endif %}
                 </div>
               </div>
             </td>
-            <td><span class="badge badge-success">Active</span></td>
-            <td><span class="badge badge-primary">{{ profile.subscription.plan_name|default:"Free" }}</span></td>
-            <td style="font-weight:600">0</td>
-            <td style="color:var(--text-secondary)">{{ profile.created_at|date:"d M Y" }}</td>
-            <td style="color:var(--text-secondary)">{{ profile.user.last_login|date:"d M Y"|default:"Never" }}</td>
-            <td>
-              <div style="display:flex;gap:8px">
-                <button class="btn btn-icon btn-outline" title="Edit" onclick="UserManager.editUser('{{ profile.id }}')"><i class="fas fa-edit"></i></button>
-                <button class="btn btn-icon btn-outline" title="View" onclick="UserManager.viewUser('{{ profile.id }}')"><i class="fas fa-eye"></i></button>
-                <button class="btn btn-icon btn-outline" style="color:var(--danger)" title="Suspend" onclick="UserManager.suspendUser('{{ profile.id }}')"><i class="fas fa-ban"></i></button>
+
+            <!-- Subscription Tier -->
+            <td style="padding: 12px 14px;">
+              <span class="badge" style="background: #e0e7ff; color: #4338ca; font-weight: 700; font-size: 0.78rem; padding: 3px 10px; border-radius: 12px; display: inline-block;">
+                {{ profile.subscription.plan_name|default:"Free" }}
+              </span>
+              <div style="font-size: 0.74rem; color: #64748b; margin-top: 4px;">
+                {% if profile.subscription.end_date %}
+                Expires: {{ profile.subscription.end_date|date:"d M Y" }}
+                {% else %}
+                Non-expiring
+                {% endif %}
+              </div>
+            </td>
+
+            <!-- Credits Management -->
+            <td style="padding: 12px 14px;">
+              <div style="display: flex; align-items: baseline; gap: 6px;">
+                <span id="credit-val-{{ profile.id }}" style="font-size: 1rem; font-weight: 800; color: {% if profile.subscription.effective_credits_available > 0 %}#0f172a{% else %}#ef4444{% endif %};">
+                  {{ profile.subscription.effective_credits_available|default:"0" }}
+                </span>
+                <span style="font-size: 0.7rem; color: #64748b; text-transform: uppercase;">normal</span>
+              </div>
+              <div style="display: flex; align-items: baseline; gap: 6px; margin-top: 2px;">
+                <span id="flex-credit-val-{{ profile.id }}" style="font-size: 0.92rem; font-weight: 800; color: {% if profile.subscription.flex_credits_available > 0 %}#5b4ee6{% else %}#94a3b8{% endif %};">
+                  {{ profile.subscription.flex_credits_available|default:"0" }}
+                </span>
+                <span style="font-size: 0.7rem; color: #5b4ee6; text-transform: uppercase;">flex</span>
+              </div>
+            </td>
+
+            <!-- Usage Metrics -->
+            <td style="padding: 12px 14px; text-align: center;">
+              <div style="display: inline-flex; gap: 14px; font-size: 0.8rem; color: #475569;">
+                <span title="Posters Generated" style="display: inline-flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-image" style="color: #6366f1;"></i> {{ profile.posters_count|default:"0" }}
+                </span>
+                <span title="Active Brand Kits" style="display: inline-flex; align-items: center; gap: 4px;">
+                  <i class="fas fa-swatchbook" style="color: #06b6d4;"></i> {{ profile.kits_count|default:"0" }}
+                </span>
+              </div>
+            </td>
+
+            <!-- Account Status -->
+            <td style="padding: 12px 14px;">
+              {% if profile.user.is_active %}
+              <span id="status-badge-{{ profile.id }}" class="badge" style="background: #dcfce7; color: #15803d; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 5px;">
+                <span style="width: 6px; height: 6px; border-radius: 50%; background: #16a34a;"></span> Active
+              </span>
+              {% else %}
+              <span id="status-badge-{{ profile.id }}" class="badge" style="background: #fef3c7; color: #b45309; font-weight: 700; font-size: 0.75rem; padding: 4px 10px; border-radius: 12px; display: inline-flex; align-items: center; gap: 5px;">
+                <span style="width: 6px; height: 6px; border-radius: 50%; background: #d97706;"></span> Suspended
+              </span>
+              {% endif %}
+            </td>
+
+            <!-- Joined & Last Active -->
+            <td style="padding: 12px 14px; font-size: 0.8rem; color: #64748b;">
+              <div>{{ profile.created_at|date:"d M Y, h:i A" }}</div>
+              <div style="font-size: 0.72rem; color: #94a3b8; margin-top: 2px;">
+                Last active: {{ profile.user.last_login|date:"d M Y, h:i A"|default:"Never" }}
+              </div>
+            </td>
+
+            <!-- Actions Toolbar -->
+            <td style="padding: 12px 16px; text-align: right;">
+              <div style="display: inline-flex; gap: 6px; align-items: center;">
+                <button class="btn btn-icon btn-outline" title="Inspect Profile" onclick="UserManager.viewUser('{{ profile.id }}')" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #475569; cursor: pointer;">
+                  <i class="fas fa-eye" style="font-size: 0.8rem;"></i>
+                </button>
+                {% if can_adjust_credits %}
+                <button class="btn btn-icon btn-outline" title="Adjust Credits" onclick="UserManager.openCreditModal('{{ profile.id }}', '{{ profile.mobile_number|escapejs }}', {{ profile.subscription.effective_credits_available|default:0 }}, {{ profile.subscription.flex_credits_available|default:0 }})" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #4f46e5; cursor: pointer;">
+                  <i class="fas fa-coins" style="font-size: 0.8rem;"></i>
+                </button>
+                {% endif %}
+                <button class="btn btn-icon btn-outline" title="Edit Customer" onclick="UserManager.editUser('{{ profile.id }}')" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: #0284c7; cursor: pointer;">
+                  <i class="fas fa-edit" style="font-size: 0.8rem;"></i>
+                </button>
+                <button id="suspend-btn-{{ profile.id }}" class="btn btn-icon btn-outline" title="{% if profile.user.is_active %}Suspend Account{% else %}Unsuspend Account{% endif %}" onclick="UserManager.toggleSuspend('{{ profile.id }}', '{{ profile.mobile_number|escapejs }}')" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #e2e8f0; background: #fff; color: {% if profile.user.is_active %}#d97706{% else %}#16a34a{% endif %}; cursor: pointer;">
+                  <i class="fas {% if profile.user.is_active %}fa-ban{% else %}fa-check-circle{% endif %}" style="font-size: 0.8rem;"></i>
+                </button>
+                {% if is_superadmin %}
+                <button class="btn btn-icon btn-outline" title="Delete Account" onclick="UserManager.deleteUser('{{ profile.id }}', '{{ profile.mobile_number|escapejs }}')" style="width: 32px; height: 32px; border-radius: 6px; border: 1px solid #fee2e2; background: #fff; color: #ef4444; cursor: pointer;">
+                  <i class="fas fa-trash-alt" style="font-size: 0.8rem;"></i>
+                </button>
+                {% endif %}
               </div>
             </td>
           </tr>
           {% empty %}
           <tr>
-            <td colspan="8" style="text-align:center;padding:20px;color:var(--text-muted)">
-              No users registered yet.
+            <td colspan="7" style="text-align: center; padding: 36px 20px; color: #94a3b8;">
+              <i class="fas fa-user-slash" style="font-size: 2rem; margin-bottom: 8px; display: block; opacity: 0.5;"></i>
+              No customer records match your filter criteria.
             </td>
           </tr>
           {% endfor %}
@@ -129,262 +264,442 @@
     </div>
 
     {% include 'dashboard/includes/pagination.html' %}
-
-      </div>
-</div>
-</div>
-
-<!-- User Profile Side Panel -->
-<div class="user-profile-panel" id="userProfilePanel">
-<div class="profile-panel-header">
-  <h3>User Profile</h3>
-  <button class="modal-close" onclick="UserManager.closePanel()"><i class="fas fa-times"></i></button>
-</div>
-<div class="profile-panel-body"></div>
-</div>
-
-<!-- Add User Modal -->
-<div class="modal-overlay" id="addUserModal">
-<div class="modal">
-  <div class="modal-header">
-    <h3>Add New User</h3>
-    <button class="modal-close" onclick="Modal.close('addUserModal')"><i class="fas fa-times"></i></button>
   </div>
-  <form method="POST" action="{% url 'users' %}">
-    {% csrf_token %}
-    <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
-      <div class="form-group">
-        <label class="form-label">First Name <span style="color:var(--danger)">*</span></label>
-        <input type="text" name="first_name" class="form-control" placeholder="Enter first name" required>
+</div>
+
+<!-- Slide-Over Drawer: User Profile Details -->
+<div class="user-profile-panel" id="userProfilePanel" style="position: fixed; right: -420px; top: 0; width: 400px; height: 100vh; background: #ffffff; box-shadow: -4px 0 25px rgba(0,0,0,0.15); z-index: 1050; transition: right 0.25s ease-in-out; display: flex; flex-direction: column;">
+  <div class="profile-panel-header" style="padding: 20px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+    <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #0f172a;">Customer Dossier</h3>
+    <button class="modal-close" onclick="UserManager.closePanel()" style="background: none; border: none; font-size: 1.1rem; color: #64748b; cursor: pointer;">
+      <i class="fas fa-times"></i>
+    </button>
+  </div>
+  <div class="profile-panel-body" style="padding: 24px; overflow-y: auto; flex: 1;"></div>
+</div>
+
+<!-- Modal: Credit Adjustment -->
+<div class="modal-overlay" id="creditAdjustModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 1100; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+  <div class="modal" style="background: #ffffff; border-radius: 14px; width: 440px; max-width: 90vw; padding: 24px; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
+      <h3 style="margin: 0; font-size: 1.2rem; font-weight: 700; color: #0f172a;"><i class="fas fa-coins" style="color: #4f46e5; margin-right: 8px;"></i>Adjust Wallet Credits</h3>
+      <button onclick="Modal.close('creditAdjustModal')" style="background: none; border: none; font-size: 1.1rem; color: #64748b; cursor: pointer;"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="creditAdjustForm" onsubmit="UserManager.submitCreditAdjustment(event)">
+      {% csrf_token %}
+      <input type="hidden" id="adj_profile_id" name="profile_id">
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 6px;">Customer Account</label>
+        <div id="adj_user_label" style="font-weight: 700; color: #0f172a; font-size: 0.95rem;"></div>
+        <div style="font-size: 0.8rem; color: #64748b; margin-top: 2px;">
+          Normal: <strong id="adj_current_bal" style="color: #0f172a;">0</strong> ·
+          Flex: <strong id="adj_current_flex_bal" style="color: #4f46e5;">0</strong>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Last Name</label>
-        <input type="text" name="last_name" class="form-control" placeholder="Enter last name">
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 6px;">Wallet Type <span style="color: #ef4444;">*</span></label>
+        <select id="adj_wallet_type" name="wallet_type" class="form-select" style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 12px; font-size: 0.9rem;">
+          <option value="normal">Normal Credits (Subscription)</option>
+          <option value="flex">Flex Credits (No Expiry)</option>
+        </select>
       </div>
-      <div class="form-group">
-        <label class="form-label">Email Address</label>
-        <input type="email" name="email" class="form-control" placeholder="Enter email">
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 6px;">Credit Delta (Add / Deduct) <span style="color: #ef4444;">*</span></label>
+        <input type="number" id="adj_amount_delta" name="amount_delta" class="form-control" placeholder="e.g. 50 or -10" required style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 12px; font-size: 0.95rem;">
+        <small style="font-size: 0.74rem; color: #64748b;">Enter positive integer to add credits, negative to deduct.</small>
       </div>
-      <div class="form-group">
-        <label class="form-label">Mobile Number <span style="color:var(--danger)">*</span></label>
-        <input type="text" name="mobile_number" class="form-control" placeholder="Enter mobile number" required>
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 6px;">Audit Reason <span style="color: #ef4444;">*</span></label>
+        <input type="text" id="adj_reason" name="reason" class="form-control" placeholder="e.g. Promotional grant, Refund compensation, Manual correction" required style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 12px; font-size: 0.875rem;">
       </div>
-      <div class="form-group">
-        <label class="form-label">Password <span style="color:var(--danger)">*</span></label>
-        <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+      <div style="margin-bottom: 20px;">
+        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 6px;">Ticket / Reference ID (Optional)</label>
+        <input type="text" id="adj_ticket_id" name="ticket_id" class="form-control" placeholder="e.g. SUP-8921" style="width: 100%; height: 40px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 12px; font-size: 0.875rem;">
       </div>
-      <div class="form-group">
-        <label class="form-label">Date of Birth</label>
-        <input type="date" name="date_of_birth" class="form-control">
+      <div style="display: flex; gap: 10px; justify-content: flex-end;">
+        <button type="button" class="btn btn-secondary" onclick="Modal.close('creditAdjustModal')" style="padding: 9px 16px; border-radius: 8px; font-weight: 600;">Cancel</button>
+        <button type="submit" id="adj_submit_btn" class="btn btn-primary" style="padding: 9px 20px; border-radius: 8px; font-weight: 600; background: #4f46e5; border-color: #4f46e5; color: #fff;">Commit Adjustment</button>
       </div>
-      <div class="form-group">
-        <label class="form-label">Business Name</label>
-        <input type="text" name="business_name" class="form-control" placeholder="Enter business name">
+    </form>
+  </div>
+</div>
+
+<!-- Modal: Add New User -->
+<div class="modal-overlay" id="addUserModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 1100; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+  <div class="modal" style="background: #ffffff; border-radius: 14px; width: 560px; max-width: 92vw; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+    <div style="padding: 18px 24px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+      <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #0f172a;">Add New Customer</h3>
+      <button onclick="Modal.close('addUserModal')" style="background: none; border: none; font-size: 1.1rem; color: #64748b; cursor: pointer;"><i class="fas fa-times"></i></button>
+    </div>
+    <form method="POST" action="{% url 'users' %}" style="overflow-y: auto; flex: 1; padding: 24px;">
+      {% csrf_token %}
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">First Name <span style="color: #ef4444;">*</span></label>
+          <input type="text" name="first_name" class="form-control" required style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Last Name</label>
+          <input type="text" name="last_name" class="form-control" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Business Category</label>
-        <select name="business_category" class="form-select">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Mobile Number <span style="color: #ef4444;">*</span></label>
+          <input type="text" name="mobile_number" class="form-control" required style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Email Address</label>
+          <input type="email" name="email" class="form-control" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+      </div>
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Password (Optional for mobile OTP login)</label>
+        <input type="password" name="password" class="form-control" placeholder="Leave blank to use OTP verification" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Business Name</label>
+          <input type="text" name="business_name" class="form-control" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Subscription Plan</label>
+          <select name="subscription_plan" class="form-select" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1;">
+            {% for plan in subscription_plans %}
+            <option value="{{ plan.name }}">{{ plan.name }} ({{ plan.credits }} credits)</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Business Category</label>
+        <select name="business_category" class="form-select" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1;">
           <option value="">Select Category</option>
           {% for category in categories %}
           <option value="{{ category.id }}">{{ category.name }}</option>
           {% endfor %}
         </select>
       </div>
-      <div class="form-group">
-        <label class="form-label">Business Type</label>
-        <select name="business_type" class="form-control" multiple style="min-height: 100px;">
-          {% for type in business_types %}
-          <option value="{{ type.id }}">{{ type.name }}</option>
-          {% endfor %}
-        </select>
-        <small class="form-text text-muted" style="font-size: 0.75rem; color: var(--text-muted);">Hold Ctrl/Cmd to select multiple types</small>
+      <div style="margin-bottom: 20px;">
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Internal Admin Notes</label>
+        <textarea name="admin_notes" class="form-control" rows="2" placeholder="Record support notes, tier reasons, or compliance observations..." style="width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; padding: 8px 10px;"></textarea>
       </div>
-      <div class="form-group">
-        <label class="form-label">Subscription Plan</label>
-        <select name="subscription_plan" class="form-select">
-          {% for plan in subscription_plans %}
-          <option value="{{ plan.name }}">{{ plan.name }}</option>
-          {% endfor %}
-        </select>
+      <div style="display: flex; gap: 10px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+        <button type="button" class="btn btn-secondary" onclick="Modal.close('addUserModal')" style="padding: 8px 16px; border-radius: 8px; font-weight: 600;">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="padding: 8px 20px; border-radius: 8px; font-weight: 600; background: #4f46e5; border-color: #4f46e5; color: #fff;">Create Customer</button>
       </div>
-      <div class="form-group">
-        <label class="form-label">Notes</label>
-        <textarea name="notes" class="form-control" rows="3" placeholder="Optional notes..."></textarea>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="Modal.close('addUserModal')">Cancel</button>
-      <button type="submit" class="btn btn-primary">Create User</button>
-    </div>
-  </form>
-</div>
-</div>
-<!-- Edit User Modal -->
-<div class="modal-overlay" id="editUserModal">
-<div class="modal">
-  <div class="modal-header">
-    <h3>Edit User</h3>
-    <button class="modal-close" onclick="Modal.close('editUserModal')"><i class="fas fa-times"></i></button>
+    </form>
   </div>
-  <form method="POST" action="{% url 'users' %}">
-    {% csrf_token %}
-    <input type="hidden" name="profile_id" id="edit_profile_id">
-    <div class="modal-body" style="max-height: 70vh; overflow-y: auto;">
-      <div class="form-group">
-        <label class="form-label">First Name <span style="color:var(--danger)">*</span></label>
-        <input type="text" name="first_name" id="edit_first_name" class="form-control" placeholder="Enter first name" required>
+</div>
+
+<!-- Modal: Edit User -->
+<div class="modal-overlay" id="editUserModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); z-index: 1100; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+  <div class="modal" style="background: #ffffff; border-radius: 14px; width: 560px; max-width: 92vw; max-height: 85vh; display: flex; flex-direction: column; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1);">
+    <div style="padding: 18px 24px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+      <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #0f172a;">Edit Customer Profile</h3>
+      <button onclick="Modal.close('editUserModal')" style="background: none; border: none; font-size: 1.1rem; color: #64748b; cursor: pointer;"><i class="fas fa-times"></i></button>
+    </div>
+    <form method="POST" action="{% url 'users' %}" style="overflow-y: auto; flex: 1; padding: 24px;">
+      {% csrf_token %}
+      <input type="hidden" name="profile_id" id="edit_profile_id">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">First Name <span style="color: #ef4444;">*</span></label>
+          <input type="text" name="first_name" id="edit_first_name" class="form-control" required style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Last Name</label>
+          <input type="text" name="last_name" id="edit_last_name" class="form-control" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Last Name</label>
-        <input type="text" name="last_name" id="edit_last_name" class="form-control" placeholder="Enter last name">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Mobile Number <span style="color: #ef4444;">*</span></label>
+          <input type="text" name="mobile_number" id="edit_mobile_number" class="form-control" required style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Email Address</label>
+          <input type="email" name="email" id="edit_email" class="form-control" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Email Address</label>
-        <input type="email" name="email" id="edit_email" class="form-control" placeholder="Enter email">
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px;">
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Business Name</label>
+          <input type="text" name="business_name" id="edit_business_name" class="form-control" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 10px;">
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Subscription Plan</label>
+          <select name="subscription_plan" id="edit_subscription_plan" class="form-select" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1;">
+            {% for plan in subscription_plans %}
+            <option value="{{ plan.name }}">{{ plan.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">Mobile Number <span style="color:var(--danger)">*</span></label>
-        <input type="text" name="mobile_number" id="edit_mobile_number" class="form-control" placeholder="Enter mobile number" required>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Password</label>
-        <input type="password" name="password" id="edit_password" class="form-control" placeholder="Leave blank to keep current password">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Date of Birth</label>
-        <input type="date" name="date_of_birth" id="edit_date_of_birth" class="form-control">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Business Name</label>
-        <input type="text" name="business_name" id="edit_business_name" class="form-control" placeholder="Enter business name">
-      </div>
-      <div class="form-group">
-        <label class="form-label">Business Category</label>
-        <select name="business_category" id="edit_business_category" class="form-select">
+      <div style="margin-bottom: 14px;">
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Business Category</label>
+        <select name="business_category" id="edit_business_category" class="form-select" style="width: 100%; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1;">
           <option value="">Select Category</option>
           {% for category in categories %}
           <option value="{{ category.id }}">{{ category.name }}</option>
           {% endfor %}
         </select>
       </div>
-      <div class="form-group">
-        <label class="form-label">Business Type</label>
-        <select name="business_type" id="edit_business_type" class="form-control" multiple style="min-height: 100px;">
-          {% for type in business_types %}
-          <option value="{{ type.id }}">{{ type.name }}</option>
-          {% endfor %}
-        </select>
-        <small class="form-text text-muted" style="font-size: 0.75rem; color: var(--text-muted);">Hold Ctrl/Cmd to select multiple types</small>
+      <div style="margin-bottom: 20px;">
+        <label style="display: block; font-size: 0.8rem; font-weight: 600; color: #475569; margin-bottom: 4px;">Internal Admin Notes</label>
+        <textarea name="admin_notes" id="edit_admin_notes" class="form-control" rows="3" placeholder="Add operational notes or customer history..." style="width: 100%; border-radius: 8px; border: 1px solid #cbd5e1; padding: 8px 10px;"></textarea>
       </div>
-      <div class="form-group">
-        <label class="form-label">Subscription Plan</label>
-        <select name="subscription_plan" id="edit_subscription_plan" class="form-select">
-          {% for plan in subscription_plans %}
-          <option value="{{ plan.name }}">{{ plan.name }}</option>
-          {% endfor %}
-        </select>
+      <div style="display: flex; gap: 10px; justify-content: flex-end; padding-top: 10px; border-top: 1px solid #e2e8f0;">
+        <button type="button" class="btn btn-secondary" onclick="Modal.close('editUserModal')" style="padding: 8px 16px; border-radius: 8px; font-weight: 600;">Cancel</button>
+        <button type="submit" class="btn btn-primary" style="padding: 8px 20px; border-radius: 8px; font-weight: 600; background: #4f46e5; border-color: #4f46e5; color: #fff;">Save Changes</button>
       </div>
-      <div class="form-group">
-        <label class="form-label">Notes</label>
-        <textarea name="notes" id="edit_notes" class="form-control" rows="3" placeholder="Optional notes..."></textarea>
-      </div>
-    </div>
-    <div class="modal-footer">
-      <button type="button" class="btn btn-secondary" onclick="Modal.close('editUserModal')">Cancel</button>
-      <button type="submit" class="btn btn-primary">Save Changes</button>
-    </div>
-  </form>
+    </form>
+  </div>
 </div>
-</div>
+
 {% endblock %}
 
 {% block extra_js %}
-<script id="profiles-data" type="application/json">
-{
-  {% for p in profiles %}
-  "{{ p.id }}": {
-    "first_name": "{{ p.user.first_name|escapejs }}",
-    "last_name": "{{ p.user.last_name|escapejs }}",
-    "email": "{{ p.user.email|escapejs }}",
-    "mobile_number": "{{ p.mobile_number|escapejs }}",
-    "date_of_birth": "{{ p.date_of_birth|date:'Y-m-d'|default:'' }}",
-    "business_name": "{{ p.business_name|escapejs }}",
-    "business_category": "{{ p.business_category.id|default:'' }}",
-    "business_type": [{% for t in p.business_types.all %}"{{ t.id }}"{% if not forloop.last %},{% endif %}{% endfor %}],
-    "avatar": "{% if p.profile_picture %}{{ p.profile_picture.url|escapejs }}{% else %}https://ui-avatars.com/api/?name={{ p.user.first_name|default:p.user.username|default:'U'|urlencode }}&background=7C3AED&color=fff&size=256&bold=true{% endif %}",
-    "plan": "{{ p.subscription.plan_name|default:'Free'|escapejs }}",
-    "registered": "{{ p.created_at|date:'d M Y' }}"
-  }{% if not forloop.last %},{% endif %}
-  {% endfor %}
-}
-</script>
+<script id="profiles-data" type="application/json">{{ profiles_json|default:"{}"|safe }}</script>
+
 <script>
-const UserManager = {
-  exportUsers(type) {
-    Toast.show(`Exporting users to ${type.toUpperCase()}...`, 'info');
-    // Implement actual export logic here
+// Global Modal helper
+window.Modal = {
+  open(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.add('active');
+      el.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
   },
+  close(id) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove('active');
+      el.style.display = 'none';
+      document.body.style.overflow = '';
+    }
+  }
+};
+
+const UserManager = {
+  getCsrfToken() {
+    let cookieValue = null;
+    if (document.cookie && document.cookie !== '') {
+      const cookies = document.cookie.split(';');
+      for (let i = 0; i < cookies.length; i++) {
+        const cookie = cookies[i].trim();
+        if (cookie.substring(0, 10) === 'csrftoken=') {
+          cookieValue = decodeURIComponent(cookie.substring(10));
+          break;
+        }
+      }
+    }
+    if (cookieValue) return cookieValue;
+    const input = document.querySelector('[name=csrfmiddlewaretoken]');
+    return input ? input.value : '';
+  },
+
   closePanel() {
     const panel = document.getElementById('userProfilePanel');
-    if (panel) panel.classList.remove('active');
+    if (panel) panel.style.right = '-420px';
   },
-  editUser(id) {
-    const profilesData = JSON.parse(document.getElementById('profiles-data').textContent);
-    const data = profilesData[id];
-    if(data) {
-      document.getElementById('edit_profile_id').value = id;
-      document.getElementById('edit_first_name').value = data.first_name || '';
-      document.getElementById('edit_last_name').value = data.last_name || '';
-      document.getElementById('edit_email').value = data.email || '';
-      document.getElementById('edit_mobile_number').value = data.mobile_number || '';
-      document.getElementById('edit_date_of_birth').value = data.date_of_birth || '';
-      document.getElementById('edit_business_name').value = data.business_name || '';
-      document.getElementById('edit_business_category').value = data.business_category || '';
-      
-      const typeSelect = document.getElementById('edit_business_type');
-      for (let i = 0; i < typeSelect.options.length; i++) {
-        typeSelect.options[i].selected = data.business_type.includes(typeSelect.options[i].value);
-      }
-      
-      Modal.open('editUserModal');
+
+  getDataStore() {
+    try {
+      return JSON.parse(document.getElementById('profiles-data').textContent || '{}');
+    } catch (e) {
+      console.error('Error parsing profiles data:', e);
+      return {};
     }
   },
+
   viewUser(id) {
-    const profilesData = JSON.parse(document.getElementById('profiles-data').textContent);
-    const data = profilesData[id];
+    const dataStore = this.getDataStore();
+    const data = dataStore[id];
     const panel = document.getElementById('userProfilePanel');
-    if (panel && data) {
-      panel.classList.add('active');
-      const body = panel.querySelector('.profile-panel-body');
-      body.innerHTML = `
-        <div style="padding: 24px; text-align: center;">
-          <img src="${data.avatar}" style="width: 90px; height: 90px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary); box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 14px;">
-          <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--text-primary); margin: 0 0 4px;">${data.first_name} ${data.last_name}</h3>
-          <p style="color: var(--text-muted); font-size: 0.85rem; margin: 0 0 14px;">${data.email}</p>
-          <span class="badge badge-primary" style="font-size: 0.8rem; padding: 5px 12px; margin-bottom: 20px; display: inline-block;">${data.plan} Plan</span>
-          
-          <div style="text-align: left; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: 12px; padding: 16px; margin-top: 8px;">
-            <div style="margin-bottom: 12px;">
-              <strong style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Mobile Number</strong>
-              <div style="font-weight: 600; color: var(--text-primary); margin-top: 2px;">${data.mobile_number || 'N/A'}</div>
-            </div>
-            <div style="margin-bottom: 12px;">
-              <strong style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Business Name</strong>
-              <div style="font-weight: 600; color: var(--text-primary); margin-top: 2px;">${data.business_name || 'Not specified'}</div>
-            </div>
-            <div>
-              <strong style="color: var(--text-muted); font-size: 0.75rem; text-transform: uppercase;">Registered On</strong>
-              <div style="font-weight: 600; color: var(--text-primary); margin-top: 2px;">${data.registered}</div>
-            </div>
-          </div>
+    if (!panel || !data) return;
+
+    panel.style.right = '0';
+    const body = panel.querySelector('.profile-panel-body');
+    const statusPill = data.is_active 
+      ? '<span style="background:#dcfce7;color:#15803d;padding:4px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;"><i class="fas fa-check-circle"></i> Active Account</span>'
+      : '<span style="background:#fef3c7;color:#b45309;padding:4px 10px;border-radius:12px;font-size:0.75rem;font-weight:700;"><i class="fas fa-ban"></i> Suspended</span>';
+
+    body.innerHTML = `
+      <div style="text-align: center; margin-bottom: 20px;">
+        <img src="${data.avatar}" style="width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 3px solid #6366f1; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.08);">
+        <h3 style="margin: 0 0 4px; font-size: 1.25rem; font-weight: 800; color: #0f172a;">${data.first_name} ${data.last_name}</h3>
+        <div style="font-family: monospace; font-size: 0.8rem; color: #64748b; margin-bottom: 8px;">${data.account_id} &bull; ${data.mobile_number}</div>
+        <div>${statusPill}</div>
+      </div>
+
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 16px;">
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 10px;">Account &amp; Subscription</div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem;">
+          <span style="color: #64748b;">Plan Tier:</span>
+          <strong style="color: #4f46e5;">${data.plan}</strong>
         </div>
-      `;
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem;">
+          <span style="color: #64748b;">Normal Credits:</span>
+          <strong style="color: #0f172a;">${data.credits} credits</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem;">
+          <span style="color: #64748b;">Flex Credits:</span>
+          <strong style="color: #5b4ee6;">${data.flex_credits ?? 0} flex credits</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.85rem;">
+          <span style="color: #64748b;">Posters Created:</span>
+          <strong style="color: #0f172a;">${data.posters_count}</strong>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 0.85rem;">
+          <span style="color: #64748b;">Brand Kits:</span>
+          <strong style="color: #0f172a;">${data.kits_count}</strong>
+        </div>
+      </div>
+
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 16px;">
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 10px;">Business Information</div>
+        <div style="margin-bottom: 8px; font-size: 0.85rem;">
+          <div style="color: #64748b; font-size: 0.75rem;">Company Name:</div>
+          <div style="font-weight: 600; color: #0f172a;">${data.business_name || 'Not provided'}</div>
+        </div>
+        <div style="font-size: 0.85rem;">
+          <div style="color: #64748b; font-size: 0.75rem;">Category:</div>
+          <div style="font-weight: 600; color: #0f172a;">${data.business_category_name}</div>
+        </div>
+      </div>
+
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px;">
+        <div style="font-size: 0.72rem; text-transform: uppercase; color: #64748b; font-weight: 700; margin-bottom: 8px;">Internal Admin Notes</div>
+        <p style="margin: 0; font-size: 0.85rem; color: #334155; line-height: 1.4; white-space: pre-wrap;">${data.admin_notes || 'No administrative notes recorded for this customer.'}</p>
+      </div>
+    `;
+  },
+
+  editUser(id) {
+    const dataStore = this.getDataStore();
+    const data = dataStore[id];
+    if (!data) return;
+
+    document.getElementById('edit_profile_id').value = id;
+    document.getElementById('edit_first_name').value = data.first_name || '';
+    document.getElementById('edit_last_name').value = data.last_name || '';
+    document.getElementById('edit_email').value = data.email || '';
+    document.getElementById('edit_mobile_number').value = data.mobile_number || '';
+    document.getElementById('edit_business_name').value = data.business_name || '';
+    document.getElementById('edit_business_category').value = data.business_category || '';
+    document.getElementById('edit_subscription_plan').value = data.plan || 'Free';
+    document.getElementById('edit_admin_notes').value = data.admin_notes || '';
+
+    Modal.open('editUserModal');
+  },
+
+  openCreditModal(id, phone, currentCredits, currentFlexCredits = 0) {
+    document.getElementById('adj_profile_id').value = id;
+    document.getElementById('adj_user_label').textContent = `${phone} (USR-${String(id).padStart(4, '0')})`;
+    document.getElementById('adj_current_bal').textContent = currentCredits;
+    const flexEl = document.getElementById('adj_current_flex_bal');
+    if (flexEl) flexEl.textContent = currentFlexCredits;
+    const walletSel = document.getElementById('adj_wallet_type');
+    if (walletSel) walletSel.value = 'normal';
+    document.getElementById('adj_amount_delta').value = '';
+    document.getElementById('adj_reason').value = '';
+    document.getElementById('adj_ticket_id').value = '';
+    Modal.open('creditAdjustModal');
+  },
+
+  async submitCreditAdjustment(e) {
+    e.preventDefault();
+    const btn = document.getElementById('adj_submit_btn');
+    btn.disabled = true;
+    btn.textContent = 'Saving...';
+
+    const profileId = document.getElementById('adj_profile_id').value;
+    const formData = new FormData(document.getElementById('creditAdjustForm'));
+
+    try {
+      const resp = await fetch(`/admin-dashboard/users/${profileId}/adjust-credits/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': UserManager.getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+        body: formData,
+      });
+      const res = await resp.json();
+      if (res.success) {
+        // Update local DOM
+        const creditCell = document.getElementById(`credit-val-${profileId}`);
+        if (creditCell && res.credits_available !== undefined) creditCell.textContent = res.credits_available;
+        const flexCell = document.getElementById(`flex-credit-val-${profileId}`);
+        if (flexCell && res.flex_credits_available !== undefined) flexCell.textContent = res.flex_credits_available;
+        Modal.close('creditAdjustModal');
+        alert(res.message);
+        location.reload();
+      } else {
+        alert(res.message || 'Error executing adjustment.');
+      }
+    } catch (err) {
+      alert('Network error adjusting credits.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Commit Adjustment';
     }
   },
-  suspendUser(id) {
-    if (confirm('Are you sure you want to suspend this user?')) {
-      Toast.show(`User ID ${id} suspended successfully`, 'warning');
+
+  async toggleSuspend(profileId, mobile) {
+    if (!confirm(`Are you sure you want to change the active/suspended status for ${mobile}?`)) return;
+
+    try {
+      const resp = await fetch(`/admin-dashboard/users/${profileId}/toggle-suspend/`, {
+        method: 'POST',
+        headers: {
+          'X-CSRFToken': UserManager.getCsrfToken(),
+          'X-Requested-With': 'XMLHttpRequest',
+        },
+      });
+      const res = await resp.json();
+      if (res.success) {
+        alert(res.message);
+        location.reload();
+      } else {
+        alert(res.message || 'Permission denied or error changing status.');
+      }
+    } catch (err) {
+      alert('Network error toggling suspension.');
     }
+  },
+
+  deleteUser(profileId, mobile) {
+    Toast.confirm(`Are you sure you want to delete customer account <strong>${mobile}</strong>? This action will safely soft-delete the user and invalidate all active sessions.`, async () => {
+      try {
+        const resp = await fetch(`/admin-dashboard/users/${profileId}/delete/`, {
+          method: 'POST',
+          headers: {
+            'X-CSRFToken': UserManager.getCsrfToken(),
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+        });
+        const res = await resp.json();
+        if (res.success) {
+          Toast.show(res.message, 'success');
+          const row = document.getElementById(`user-row-${profileId}`);
+          if (row) {
+            row.style.transition = 'all 0.3s ease';
+            row.style.opacity = '0';
+            setTimeout(() => row.remove(), 300);
+          } else {
+            setTimeout(() => location.reload(), 800);
+          }
+        } else {
+          Toast.show(res.message || 'Error deleting customer.', 'error');
+        }
+      } catch (err) {
+        Toast.show('Network error executing deletion.', 'error');
+      }
+    }, { title: 'Confirm Customer Deletion', confirmText: 'Yes, Delete' });
   }
 };
 </script>
