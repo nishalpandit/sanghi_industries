@@ -156,20 +156,44 @@ class Feedback(models.Model):
 
 
 class SubscriptionPlan(models.Model):
-    """Master table for subscription plans."""
+    """Master table for subscription plans and flex recharge packs."""
+    PLAN_TYPE_CHOICES = [
+        ('subscription', 'Subscription (Normal Image Generation)'),
+        ('flex_recharge', 'Flex Recharge (Flex Only)'),
+    ]
+
     name = models.CharField(max_length=100, unique=True)
+    plan_type = models.CharField(
+        max_length=20,
+        choices=PLAN_TYPE_CHOICES,
+        default='subscription',
+        db_index=True,
+    )
     features = models.JSONField(default=list, blank=True, help_text="List of features")
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0.00)
-    duration_days = models.PositiveIntegerField(default=30, help_text="Duration in days")
+    duration_days = models.PositiveIntegerField(
+        default=30,
+        help_text="Duration in days (0 = no expiry for recharge packs)",
+    )
     credits = models.PositiveIntegerField(default=0, help_text="Number of credits allowed")
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['price']
+        ordering = ['plan_type', 'price']
         verbose_name = 'Subscription Plan'
         verbose_name_plural = 'Subscription Plans'
 
     def __str__(self):
-        return f"{self.name} - ${self.price}"
+        return f"{self.name} ({self.get_plan_type_display()}) - ₹{self.price}"
+
+    @property
+    def is_flex_recharge(self):
+        return self.plan_type == 'flex_recharge'
+
+    @property
+    def price_per_credit(self):
+        if self.credits > 0:
+            return round(float(self.price) / self.credits, 2)
+        return 0.0

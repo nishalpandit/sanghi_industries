@@ -64,7 +64,9 @@ class FeedbackSerializer(serializers.ModelSerializer):
         read_only_fields = ['user']
 
 class SubscriptionPlanSerializer(serializers.ModelSerializer):
+    price_per_credit = serializers.ReadOnlyField()
+
     class Meta:
         from .models import SubscriptionPlan
         model = SubscriptionPlan
-        fields = ['id', 'name', 'features', 'price', 'duration_days', 'credits']
+        fields = ['id', 'name', 'plan_type', 'features', 'price', 'duration_days', 'credits', 'price_per_credit']

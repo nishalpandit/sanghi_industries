@@ -226,6 +226,13 @@ class FeedbackCreateAPIView(CreateAPIView):
 class SubscriptionPlanListView(ListAPIView):
     from .models import SubscriptionPlan
     from .serializers import SubscriptionPlanSerializer
-    queryset = SubscriptionPlan.objects.filter(is_active=True).order_by('price')
     serializer_class = SubscriptionPlanSerializer
     permission_classes = [AllowAny]
+
+    def get_queryset(self):
+        from .models import SubscriptionPlan
+        qs = SubscriptionPlan.objects.filter(is_active=True).order_by('plan_type', 'price')
+        plan_type = self.request.query_params.get('plan_type')
+        if plan_type in {'subscription', 'flex_recharge'}:
+            qs = qs.filter(plan_type=plan_type)
+        return qs
