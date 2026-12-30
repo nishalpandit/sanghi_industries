@@ -1,0 +1,310 @@
+SMART FLEX - FLEX RECHARGE & RAZORPAY API DOC (FOR APP DEVELOPER)
+================================================================
+
+Base URL (Production): https://smartflexapp.com
+Base URL (Local): http://127.0.0.1:8000
+
+All responses below are real responses captured directly from the database.
+
+FLOW ORDER:
+1. Fetch Flex packs or Subscription plans
+2. Call create-order with selected plan_id
+3. Open Razorpay mobile SDK with returned order_id, key_id, amount, currency, prefill
+4. Call verify with razorpay_order_id, razorpay_payment_id, razorpay_signature
+5. Call check-subscription to refresh Flex & Normal credit balances
+
+
+----------------------------------------------------------------------
+1. GET FLEX RECHARGE PACKS (PUBLIC - NO TOKEN NEEDED)
+----------------------------------------------------------------------
+GET /api/master/subscription-plans/?plan_type=flex_recharge
+Status: 200 OK
+Response:
+[
+  {
+    "id": 4,
+    "name": "Flex Entry Pack",
+    "plan_type": "flex_recharge",
+    "features": [
+      "5 Flex AI Images",
+      "Entry pack — No subscription required",
+      "Valid for Flex generation only",
+      "No expiry on flex credits"
+    ],
+    "price": "49.00",
+    "duration_days": 0,
+    "credits": 5,
+    "price_per_credit": 9.8
+  },
+  {
+    "id": 5,
+    "name": "Flex Starter Pack",
+    "plan_type": "flex_recharge",
+    "features": [
+      "10 Flex AI Images",
+      "No subscription required",
+      "Valid for Flex generation only",
+      "No expiry on flex credits"
+    ],
+    "price": "99.00",
+    "duration_days": 0,
+    "credits": 10,
+    "price_per_credit": 9.9
+  },
+  {
+    "id": 6,
+    "name": "Flex Value Pack",
+    "plan_type": "flex_recharge",
+    "features": [
+      "25 Flex AI Images",
+      "No subscription required",
+      "Valid for Flex generation only",
+      "No expiry on flex credits"
+    ],
+    "price": "199.00",
+    "duration_days": 0,
+    "credits": 25,
+    "price_per_credit": 7.96
+  },
+  {
+    "id": 7,
+    "name": "Flex Pro Pack",
+    "plan_type": "flex_recharge",
+    "features": [
+      "50 Flex AI Images",
+      "No subscription required",
+      "Valid for Flex generation only",
+      "No expiry on flex credits"
+    ],
+    "price": "299.00",
+    "duration_days": 0,
+    "credits": 50,
+    "price_per_credit": 5.98
+  },
+  {
+    "id": 8,
+    "name": "Flex Mega Pack",
+    "plan_type": "flex_recharge",
+    "features": [
+      "100 Flex AI Images",
+      "No subscription required",
+      "Valid for Flex generation only",
+      "No expiry on flex credits"
+    ],
+    "price": "499.00",
+    "duration_days": 0,
+    "credits": 100,
+    "price_per_credit": 4.99
+  }
+]
+
+
+----------------------------------------------------------------------
+2. GET NORMAL SUBSCRIPTION PLANS (PUBLIC - NO TOKEN NEEDED)
+----------------------------------------------------------------------
+GET /api/master/subscription-plans/?plan_type=subscription
+Status: 200 OK
+Response:
+[
+  {
+    "id": 3,
+    "name": "FREE",
+    "plan_type": "subscription",
+    "features": [
+      "FREE"
+    ],
+    "price": "0.00",
+    "duration_days": 30,
+    "credits": 5,
+    "price_per_credit": 0.0
+  },
+  {
+    "id": 2,
+    "name": "PRO",
+    "plan_type": "subscription",
+    "features": [
+      "Half Access",
+      "50 Credits"
+    ],
+    "price": "900.00",
+    "duration_days": 30,
+    "credits": 50,
+    "price_per_credit": 18.0
+  },
+  {
+    "id": 1,
+    "name": "PREMIUM",
+    "plan_type": "subscription",
+    "features": [
+      "full access",
+      "Customization",
+      "Tag"
+    ],
+    "price": "10000.00",
+    "duration_days": 30,
+    "credits": 500,
+    "price_per_credit": 20.0
+  }
+]
+
+
+----------------------------------------------------------------------
+3. CREATE RAZORPAY ORDER (JWT REQUIRED)
+----------------------------------------------------------------------
+POST /api/users/payment/create-order/
+Headers:
+  Authorization: Bearer <access_token>
+  Content-Type: application/json
+Body:
+{
+  "plan_id": 4
+}
+
+Status: 201 Created
+Response:
+{
+  "success": true,
+  "data": {
+    "order_id": "order_UIFHTtgHk9phVo",
+    "amount": 4900,
+    "amount_rupees": 49.0,
+    "currency": "INR",
+    "key_id": "rzp_test_UIDhsH2iMUyoLj",
+    "plan": {
+      "id": 4,
+      "name": "Flex Entry Pack",
+      "plan_type": "flex_recharge",
+      "credits": 5,
+      "duration_days": 0,
+      "price": 49.0
+    },
+    "prefill": {
+      "name": "Nihal Pandit",
+      "email": "rohit@email.com",
+      "contact": "7631414263"
+    }
+  }
+}
+
+Note: amount is in paise (4900 = Rs. 49). Never send price from the app;
+the backend calculates it from plan_id.
+
+
+----------------------------------------------------------------------
+4. VERIFY RAZORPAY PAYMENT (JWT REQUIRED)
+----------------------------------------------------------------------
+POST /api/users/payment/verify/
+Headers:
+  Authorization: Bearer <access_token>
+  Content-Type: application/json
+Body:
+{
+  "razorpay_order_id": "order_UIFHTtgHk9phVo",
+  "razorpay_payment_id": "pay_DOC_SAMPLE_ONLY",
+  "razorpay_signature": "<signature_returned_by_razorpay_sdk>"
+}
+
+Success Response - Status: 200 OK
+{
+  "success": true,
+  "already_processed": false,
+  "message": "Payment verified and credits added successfully.",
+  "transaction_type": "flex_recharge",
+  "data": {
+    "plan_name": "PRO",
+    "end_date": "2026-11-23T18:04:10.687681+05:30",
+    "credits_available": 0,
+    "flex_credits_available": 14,
+    "is_active": true,
+    "days_left": 0,
+    "is_expired": true
+  }
+}
+
+Duplicate / Retry Response (safe, no double credit) - Status: 200 OK
+{
+  "success": true,
+  "already_processed": true,
+  "message": "Payment already verified.",
+  "transaction_type": "flex_recharge",
+  "data": {
+    "plan_name": "PRO",
+    "end_date": "2026-11-23T18:04:10.687681+05:30",
+    "credits_available": 0,
+    "flex_credits_available": 14,
+    "is_active": true,
+    "days_left": 0,
+    "is_expired": true
+  }
+}
+
+Invalid Signature Response - Status: 400 Bad Request
+{
+  "success": false,
+  "message": "Invalid Razorpay payment signature."
+}
+
+
+----------------------------------------------------------------------
+5. CHECK SUBSCRIPTION & BOTH CREDIT BALANCES (JWT REQUIRED)
+----------------------------------------------------------------------
+GET /api/users/check-subscription/
+Headers:
+  Authorization: Bearer <access_token>
+
+Status: 200 OK
+Response:
+{
+  "success": true,
+  "is_subscribed": false,
+  "plan_name": "PRO",
+  "days_left": 0,
+  "credits_available": 0,
+  "flex_credits_available": 9,
+  "has_flex_credits": true
+}
+
+Note:
+- credits_available = Normal subscription credits (auto-resets to 0 on expiry).
+- flex_credits_available = Flex recharge credits (never expires, works without subscription).
+
+
+----------------------------------------------------------------------
+6. GET FULL SUBSCRIPTION DETAILS (JWT REQUIRED)
+----------------------------------------------------------------------
+GET /api/users/subscription/
+Headers:
+  Authorization: Bearer <access_token>
+
+Status: 200 OK
+Response:
+{
+  "success": true,
+  "data": {
+    "plan_name": "PRO",
+    "end_date": "2026-11-23T18:04:10.687681+05:30",
+    "credits_available": 0,
+    "flex_credits_available": 9,
+    "is_active": true,
+    "days_left": 0,
+    "is_expired": true
+  }
+}
+
+
+----------------------------------------------------------------------
+CHANGED / DISABLED OLD ENDPOINTS (DO NOT USE FOR PAID PLANS)
+----------------------------------------------------------------------
+POST /api/users/payment/ -> Status: 410 Gone
+{
+  "success": false,
+  "error_code": "deprecated_endpoint",
+  "message": "Unverified direct payment endpoint is disabled. Use /api/users/payment/create-order/ and /api/users/payment/verify/ with Razorpay checkout."
+}
+
+POST /api/users/subscription/ (for paid / Flex plans) -> Status: 402 Payment Required
+{
+  "success": false,
+  "error_code": "payment_required",
+  "message": "Paid plans and Flex Recharge packs require verified Razorpay checkout via /api/users/payment/create-order/ and /api/users/payment/verify/."
+}
