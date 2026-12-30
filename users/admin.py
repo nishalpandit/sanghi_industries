@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Profile, OTPRecord, RegistrationToken, BrandKit, Subscription
+from .models import Profile, OTPRecord, RegistrationToken, BrandKit, Subscription, Transaction
 
 
 @admin.register(Profile)
@@ -36,7 +36,21 @@ class BrandKitAdmin(admin.ModelAdmin):
 
 @admin.register(Subscription)
 class SubscriptionAdmin(admin.ModelAdmin):
-    list_display = ('profile', 'plan_name', 'credits_available', 'end_date', 'is_active')
+    list_display = ('profile', 'plan_name', 'credits_available', 'flex_credits_available', 'end_date', 'is_active')
     search_fields = ('profile__user__username', 'profile__mobile_number', 'plan_name')
     list_filter = ('is_active', 'plan_name')
     readonly_fields = ('created_at', 'updated_at')
+
+
+@admin.register(Transaction)
+class TransactionAdmin(admin.ModelAdmin):
+    list_display = (
+        'transaction_id', 'profile', 'plan_name', 'transaction_type',
+        'amount', 'credits_granted', 'status', 'razorpay_order_id', 'created_at',
+    )
+    search_fields = (
+        'profile__user__username', 'profile__mobile_number',
+        'plan_name', 'razorpay_order_id', 'razorpay_payment_id',
+    )
+    list_filter = ('status', 'transaction_type', 'payment_method')
+    readonly_fields = ('transaction_id', 'created_at', 'paid_at')

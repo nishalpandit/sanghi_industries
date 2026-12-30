@@ -180,8 +180,8 @@ class SubscriptionSerializer(serializers.ModelSerializer):
     class Meta:
         from .models import Subscription
         model = Subscription
-        fields = ['plan_name', 'end_date', 'credits_available', 'is_active', 'days_left', 'is_expired']
-        read_only_fields = ['plan_name', 'end_date', 'credits_available', 'is_active']
+        fields = ['plan_name', 'end_date', 'credits_available', 'flex_credits_available', 'is_active', 'days_left', 'is_expired']
+        read_only_fields = ['plan_name', 'end_date', 'credits_available', 'flex_credits_available', 'is_active']
 
 
 class GeneratedPosterSerializer(serializers.ModelSerializer):

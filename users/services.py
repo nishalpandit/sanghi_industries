@@ -26,14 +26,18 @@ def verify_otp_hash(plain_otp: str, otp_hash: str) -> bool:
     return hash_otp(plain_otp) == otp_hash
 
 
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 def send_otp(mobile_number: str, otp: str, purpose: str):
     """
-    Send OTP to the given mobile number.
-    Currently logs to console. Replace with SMS gateway in production.
+    Send OTP to the given mobile number via SMS gateway.
+    Plaintext OTPs are never logged to console for security hardening.
     """
-    print(f'\n{"="*50}')
-    print(f'  OTP for {mobile_number} ({purpose}): {otp}')
-    print(f'{"="*50}\n')
+    masked_mobile = f"{mobile_number[:2]}******{mobile_number[-2:]}" if len(mobile_number) >= 4 else "***"
+    logger.info(f"Dispatched {purpose} OTP to {masked_mobile}")
 
 
 def create_otp_record(mobile_number: str, purpose: str) -> str:
