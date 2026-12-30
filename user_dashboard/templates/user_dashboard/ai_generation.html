@@ -21,14 +21,14 @@
         <div class="ai-studio-account">
             <div class="ai-account-stat">
                 <span class="ai-account-icon plan-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4 8l8 5 8-5-8-5Z"/><path d="m4 12 8 5 8-5"/><path d="m4 16 8 5 8-5"/></svg></span>
-                <span><small>Your plan</small><strong>{{ plan_name|default:"Free" }}</strong></span>
+                <span><small>Normal ({{ plan_name|default:"Free" }})</small><strong id="heroCreditsDisplay">{{ credits_available|default:"0" }}</strong></span>
             </div>
             <div class="ai-account-stat">
                 <span class="ai-account-icon credit-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m13 2-9 12h7l-1 8 9-12h-7l1-8Z"/></svg></span>
-                <span><small>Credits left</small><strong id="heroCreditsDisplay">{{ credits_available|default:"0" }}</strong></span>
+                <span><small>Flex Credits</small><strong id="heroFlexCreditsDisplay">{{ flex_credits_available|default:"0" }}</strong></span>
             </div>
-            <a href="{% url 'user_dashboard:manage_subscription' %}" class="ai-manage-plan-link">
-                {% if credits_available <= 0 %}Get credits{% else %}Manage plan{% endif %}
+            <a href="{% url 'user_dashboard:manage_subscription' %}#flexRechargeGrid" class="ai-manage-plan-link">
+                Recharge Flex (from ₹49) / Plans
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
             </a>
         </div>
@@ -60,24 +60,31 @@
         </div>
     </div>
 
-    {% if credits_available <= 0 or not has_active_subscription %}
-    <div class="subscription-banner" style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 16px; padding: 18px 24px; margin-bottom: 24px; display: flex; align-items: center; gap: 16px;">
+    <div id="normalCreditBanner" class="subscription-banner" {% if generation_mode == 'flex' or credits_available > 0 and has_active_subscription %}hidden style="display: none;"{% else %}style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.25); border-radius: 16px; padding: 18px 24px; margin-bottom: 24px; display: flex; align-items: center; gap: 16px;"{% endif %}>
         <div class="subscription-banner-icon" style="background: #ef4444; color: #fff; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
         </div>
         <div class="subscription-banner-text" style="flex: 1;">
-            <h4 style="margin: 0 0 4px; font-size: 1.1rem; color: #dc2626;">{% if credits_available <= 0 %}AI Generation Credits Exhausted{% else %}Active Subscription Required{% endif %}</h4>
+            <h4 style="margin: 0 0 4px; font-size: 1.1rem; color: #dc2626;">{% if credits_available <= 0 %}Normal Image Credits Exhausted{% else %}Active Subscription Required{% endif %}</h4>
             <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
-                {% if credits_available <= 0 %}
-                You have 0 AI generation credits remaining on your <strong>{{ plan_name|default:"Free" }}</strong> plan. Each AI image generation costs 1 credit. Please upgrade or renew your plan to continue generating!
-                {% else %}
-                AI generation requires an active subscription plan with generation credits.
-                {% endif %}
+                You have 0 normal AI credits remaining on your <strong>{{ plan_name|default:"Free" }}</strong> plan. Upgrade a subscription for normal image generations, or switch to <strong>Flex Generation</strong> to use recharge packs starting at ₹49 (no subscription required).
             </p>
         </div>
-        <a href="{% url 'user_dashboard:manage_subscription' %}" class="btn btn-primary" style="background: #ef4444; border-color: #ef4444; color: #fff; padding: 10px 22px; border-radius: 30px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center;">Get More Credits</a>
+        <a href="{% url 'user_dashboard:manage_subscription' %}#plansGrid" class="btn btn-primary" style="background: #ef4444; border-color: #ef4444; color: #fff; padding: 10px 22px; border-radius: 30px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center;">Get Credits</a>
     </div>
-    {% endif %}
+
+    <div id="flexCreditBanner" class="subscription-banner" {% if generation_mode != 'flex' or flex_credits_available > 0 %}hidden style="display: none;"{% else %}style="background: rgba(108, 92, 231, 0.08); border: 1px solid rgba(108, 92, 231, 0.25); border-radius: 16px; padding: 18px 24px; margin-bottom: 24px; display: flex; align-items: center; gap: 16px;"{% endif %}>
+        <div class="subscription-banner-icon" style="background: var(--primary); color: #fff; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div class="subscription-banner-text" style="flex: 1;">
+            <h4 style="margin: 0 0 4px; font-size: 1.1rem; color: #5143d9;">No credits available. Please recharge!</h4>
+            <p style="margin: 0; color: var(--text-muted); font-size: 0.92rem;">
+                Your Flex credits are finished (no expiry, no subscription required). Recharge anytime: <strong>₹49 (5 images)</strong>, ₹99 (10), ₹199 (25), ₹299 (50), or ₹499 (100).
+            </p>
+        </div>
+        <a href="{% url 'user_dashboard:manage_subscription' %}#flexRechargeGrid" class="btn btn-primary" style="background: var(--primary); border-color: var(--primary); color: #fff; padding: 10px 22px; border-radius: 30px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center;">Recharge Flex</a>
+    </div>
 
     <div class="ai-gen-layout">
 
@@ -112,11 +119,116 @@
                     <input type="hidden" name="ref_image" id="refImageInput" value="{{ ref_image|default:'' }}">
                     <input type="hidden" name="ref_title" id="refTitleInput" value="{{ ref_title|default:'' }}">
                     <input type="hidden" name="ref_category" id="refCategoryInput" value="{{ ref_category|default:'' }}">
+                    <input type="hidden" name="generation_mode" id="generationModeInput" value="{{ generation_mode|default:'normal' }}">
+
+                    <div class="form-group">
+                        <label class="form-label" id="generationModeLabel">Generation mode</label>
+                        <div class="gen-mode-toggle" role="group" aria-labelledby="generationModeLabel">
+                            <button type="button" class="gen-mode-option{% if generation_mode != 'flex' %} active{% endif %}" data-mode="normal" aria-pressed="{% if generation_mode != 'flex' %}true{% else %}false{% endif %}">
+                                <strong>Normal Image</strong>
+                                <small>Subscription · <span id="modeNormalBalance">{{ credits_available|default:"0" }}</span> left</small>
+                            </button>
+                            <button type="button" class="gen-mode-option{% if generation_mode == 'flex' %} active{% endif %}" data-mode="flex" aria-pressed="{% if generation_mode == 'flex' %}true{% else %}false{% endif %}">
+                                <strong>Flex Generation</strong>
+                                <small>No subscription · <span id="modeFlexBalance">{{ flex_credits_available|default:"0" }}</span> left</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="form-group category-picker-group">
+                        <div class="category-picker-heading">
+                            <div>
+                                <label class="form-label" id="categoryPickerLabel">Category</label>
+                                <p class="category-picker-subtitle">Birthday, political, business, wedding and more</p>
+                            </div>
+                            <span class="category-selected-chip" id="categorySelectedChip" hidden></span>
+                        </div>
+                        <input type="hidden" id="eventType" name="event_type" value="">
+                        <div class="category-cards-wrapper">
+                            <button type="button" class="category-scroll-btn prev" id="categoryScrollPrev" aria-label="Scroll categories left" hidden>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                            </button>
+                            <div class="category-cards-track" id="categoryCardsTrack" role="group" aria-labelledby="categoryPickerLabel">
+                                <button type="button" class="ai-category-card" data-category="birthday" aria-pressed="false">
+                                    <span class="ai-category-card-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1"/><path d="M2 21h20"/><path d="M7 8v3"/><path d="M12 8v3"/><path d="M17 8v3"/><path d="M7 4h.01"/><path d="M12 4h.01"/><path d="M17 4h.01"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-title">Birthday /<br>Celebration</span>
+                                </button>
+                                <button type="button" class="ai-category-card" data-category="political" aria-pressed="false">
+                                    <span class="ai-category-card-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-title">Political /<br>Campaign</span>
+                                </button>
+                                <button type="button" class="ai-category-card" data-category="business" aria-pressed="false">
+                                    <span class="ai-category-card-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/><path d="M7 9h10"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-title">Business<br>Hoarding</span>
+                                </button>
+                                <button type="button" class="ai-category-card" data-category="wedding" aria-pressed="false">
+                                    <span class="ai-category-card-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-title">Wedding /<br>Marriage</span>
+                                </button>
+                                <button type="button" class="ai-category-card" data-category="festival" aria-pressed="false">
+                                    <span class="ai-category-card-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-title">Festival /<br>Greeting</span>
+                                </button>
+                                <button type="button" class="ai-category-card" data-category="other" aria-pressed="false">
+                                    <span class="ai-category-card-check" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                                    </span>
+                                    <span class="ai-category-card-title">Other<br>Event</span>
+                                </button>
+                            </div>
+                            <button type="button" class="category-scroll-btn next" id="categoryScrollNext" aria-label="Scroll categories right" hidden>
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="ai-generation-note" id="aiGenerationNote" role="note" aria-label="Flex AI generation guidelines">
+                        <div class="ai-generation-note-header">
+                            <strong>Note</strong>
+                            <span class="ai-generation-note-badge" id="aiNoteCategoryBadge">Please select category</span>
+                        </div>
+                        <p class="ai-generation-note-lead">For a correct image, write these properly:</p>
+                        <ol class="ai-generation-note-list">
+                            <li><strong>Details:</strong> <span id="aiNoteDetails">Name, age, wishing message, date and who is wishing.</span></li>
+                            <li><strong>Placement:</strong> <span id="aiNotePlacement">Where the birthday person's photo, the heading, family photos and date should be (left, right, top, bottom).</span></li>
+                            <li><strong>Colours:</strong> Background colour and text colour.</li>
+                        </ol>
+                        <p class="ai-generation-note-face"><strong>Don't change face with AI</strong> — keep original faces unchanged.</p>
+                        <p class="ai-generation-note-footer">Check all spellings and numbers before you tap <strong id="aiNoteActionLabel">{% if generation_mode == 'flex' %}Generate flex{% else %}Generate poster{% endif %}</strong>.</p>
+                    </div>
 
                     <!-- Prompt -->
                     <div class="form-group">
                         <label class="form-label form-label-row" for="prompt">
-                            <span class="form-label-copy">Describe your poster <small>Describe your idea in your own words ? even a rough description works.</small></span>
+                            <span class="form-label-copy">Describe your poster <small>Describe your idea in your own words — even a rough description works.</small></span>
                             <span class="prompt-counter" id="promptCounter">0 / 30,000</span>
                         </label>
                         <textarea class="form-textarea" id="prompt" name="prompt" required
@@ -124,42 +236,46 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label" for="referenceImage">Attach your images <small>Optional</small></label>
+                        <label class="form-label" for="referenceImage">Attach reference photos <small>Optional</small></label>
                         <input type="file" id="referenceImage" name="reference_images" multiple accept="image/jpeg,image/png,image/webp" class="form-control">
-                        <div id="uploadPreview" hidden style="margin-top:12px; display:none; flex-wrap:wrap; gap:12px;"></div>
+                        <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">Add up to 8 reference photos (portraits or group shots). The AI uses your photos for likeness and natural styling across faces, clothing, and theme.</p>
+                        <div id="uploadPreview" hidden style="margin-top:12px;display:none;flex-wrap:wrap;gap:12px;max-height:300px;overflow-y:auto;padding:2px;"></div>
                     </div>
 
                     <!-- Aspect Ratio -->
-                    <div class="form-group ratio-form-group">
-                        <div class="ratio-section-heading">
-                            <div><label class="form-label">Choose a canvas</label><p>The preview and output size update together.</p></div>
-                            <span class="live-preview-chip"><span></span>Live preview</span>
-                        </div>
-                        <div class="aspect-ratio-options">
-                            <button type="button" class="aspect-ratio-option" data-ratio="1:1" data-width="1024" data-height="1024" data-label="Square">
-                                <span class="ratio-shape ratio-square"></span><span class="ratio-copy"><strong>1:1</strong><small>Square</small></span>
-                            </button>
-                            <button type="button" class="aspect-ratio-option active" data-ratio="9:16" data-width="864" data-height="1536" data-label="Story">
-                                <span class="ratio-shape ratio-story"></span><span class="ratio-copy"><strong>9:16</strong><small>Story</small></span>
-                            </button>
-                            <button type="button" class="aspect-ratio-option" data-ratio="16:9" data-width="1536" data-height="864" data-label="Wide">
-                                <span class="ratio-shape ratio-wide"></span><span class="ratio-copy"><strong>16:9</strong><small>Wide</small></span>
-                            </button>
-                            <button type="button" class="aspect-ratio-option" data-ratio="4:5" data-width="896" data-height="1120" data-label="Social">
-                                <span class="ratio-shape ratio-social"></span><span class="ratio-copy"><strong>4:5</strong><small>Social</small></span>
-                            </button>
-                            <button type="button" class="aspect-ratio-option" data-ratio="3:4" data-width="768" data-height="1024" data-label="Portrait">
-                                <span class="ratio-shape ratio-portrait"></span><span class="ratio-copy"><strong>3:4</strong><small>Portrait</small></span>
-                            </button>
-                            <button type="button" class="aspect-ratio-option" data-ratio="A4" data-width="832" data-height="1184" data-label="Print">
-                                <span class="ratio-shape ratio-print"></span><span class="ratio-copy"><strong>A4</strong><small>Print</small></span>
-                            </button>
+                    <div class="form-group ratio-form-group" id="canvasFormGroup">
+                        <div id="canvasPickerControls">
+                            <div class="ratio-section-heading">
+                                <div><label class="form-label">Choose a canvas</label><p>The preview and output size update together.</p></div>
+                                <span class="live-preview-chip"><span></span>Live preview</span>
+                            </div>
+                            <div class="aspect-ratio-options">
+                                <button type="button" class="aspect-ratio-option" data-ratio="1:1" data-width="1024" data-height="1024" data-label="Square">
+                                    <span class="ratio-shape ratio-square"></span><span class="ratio-copy"><strong>1:1</strong><small>Square</small></span>
+                                </button>
+                                <button type="button" class="aspect-ratio-option active" data-ratio="9:16" data-width="864" data-height="1536" data-label="Story">
+                                    <span class="ratio-shape ratio-story"></span><span class="ratio-copy"><strong>9:16</strong><small>Story</small></span>
+                                </button>
+                                <button type="button" class="aspect-ratio-option" data-ratio="16:9" data-width="1536" data-height="864" data-label="Wide">
+                                    <span class="ratio-shape ratio-wide"></span><span class="ratio-copy"><strong>16:9</strong><small>Wide</small></span>
+                                </button>
+                                <button type="button" class="aspect-ratio-option" data-ratio="4:5" data-width="896" data-height="1120" data-label="Social">
+                                    <span class="ratio-shape ratio-social"></span><span class="ratio-copy"><strong>4:5</strong><small>Social</small></span>
+                                </button>
+                                <button type="button" class="aspect-ratio-option" data-ratio="3:4" data-width="768" data-height="1024" data-label="Portrait">
+                                    <span class="ratio-shape ratio-portrait"></span><span class="ratio-copy"><strong>3:4</strong><small>Portrait</small></span>
+                                </button>
+                                <button type="button" class="aspect-ratio-option" data-ratio="A4" data-width="832" data-height="1184" data-label="Print">
+                                    <span class="ratio-shape ratio-print"></span><span class="ratio-copy"><strong>A4</strong><small>Print</small></span>
+                                </button>
+                            </div>
                         </div>
                         <input type="hidden" name="aspect_ratio" id="aspectRatioInput" value="9:16">
                         <div class="ratio-output-summary">
                             <span class="ratio-output-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
                             <span><small id="selectedRatioLabel">Story canvas</small><strong id="selectedResolution">864 × 1536 px</strong></span>
-                            <span class="ratio-ready-badge">OpenAI ready</span>
+                            <button type="button" id="toggleCanvasPickerBtn" onclick="toggleManualCanvasPicker()" hidden style="background:none;border:none;color:var(--primary);font-size:0.75rem;font-weight:700;cursor:pointer;padding:4px 8px;">Change size</button>
+                            <span class="ratio-ready-badge" id="ratioBadgeText">OpenAI ready</span>
                         </div>
                     </div>
 
@@ -191,9 +307,9 @@
 
                     <!-- Generate Button -->
                     <button type="button" id="generatePosterBtn" class="btn btn-primary" onclick="generateAiPoster()"
-                            {% if credits_available <= 0 or not has_active_subscription %}disabled{% endif %}>
+                            {% if generation_mode == 'flex' %}{% if flex_credits_available <= 0 %}disabled{% endif %}{% else %}{% if credits_available <= 0 or not has_active_subscription %}disabled{% endif %}{% endif %}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:20px;height:20px;"><path d="M12 2a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93L12 22"/><path d="M8 6a4 4 0 0 0-4 4c0 1.95 1.4 3.58 3.25 3.93"/><path d="M16 6a4 4 0 0 1 4 4c0 1.95-1.4 3.58-3.25 3.93"/></svg>
-                        <span>Generate poster</span><small>1 credit</small>
+                        <span id="generateBtnLabel">{% if generation_mode == 'flex' %}Generate flex{% else %}Generate poster{% endif %}</span><small id="generateBtnCost">{% if generation_mode == 'flex' %}1 flex credit{% else %}1 credit{% endif %}</small>
                     </button>
                 </form>
             </div>
@@ -212,7 +328,7 @@
             <div class="ai-gen-panel-body">
                 <div class="preview-stage">
                     <div class="preview-canvas" id="previewCanvas" style="--preview-ratio: 9 / 16;">
-                        <div class="ai-gen-result-area" id="aiResultArea">
+                        <div class="ai-gen-result-area{% if generated_poster %} has-image{% endif %}" id="aiResultArea">
                             {% if generated_poster %}
                                 <img class="generated-poster-image" src="{{ generated_poster.image.url }}" alt="Generated Poster">
 
@@ -241,6 +357,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="{% static 'user_dashboard/face_references.js' %}"></script>
 <script>
     var currentDownloadUrl = '';
 
@@ -291,58 +408,120 @@
 
     var referenceAttachments = [];
     function initReferenceUpload() {
-        var input = document.getElementById('referenceImage');
-        var preview = document.getElementById('uploadPreview');
-        function render() {
-            preview.replaceChildren();
-            preview.hidden = referenceAttachments.length === 0;
-            preview.style.display = referenceAttachments.length ? 'flex' : 'none';
-            referenceAttachments.forEach(function (entry, index) {
-                var card = document.createElement('div');
-                card.style.cssText = 'width:120px;padding:8px;border:1px solid var(--border);border-radius:10px;';
-                var image = document.createElement('img');
-                image.src = entry.url;
-                image.alt = 'Reference image ' + (index + 1);
-                image.style.cssText = 'width:100%;height:80px;object-fit:contain;border-radius:6px;';
-                var name = document.createElement('div');
-                name.textContent = (index + 1) + '. ' + entry.file.name;
-                name.style.cssText = 'font-size:12px;overflow-wrap:anywhere;margin:6px 0;';
-                var remove = document.createElement('button');
-                remove.type = 'button';
-                remove.className = 'btn btn-secondary btn-sm';
-                remove.textContent = 'Remove';
-                remove.setAttribute('aria-label', 'Remove ' + entry.file.name);
-                remove.addEventListener('click', function () {
-                    URL.revokeObjectURL(entry.url);
-                    referenceAttachments.splice(index, 1);
-                    render();
-                });
-                card.append(image, name, remove);
-                preview.appendChild(card);
+        window.faceReferenceUploads = new FaceReferenceUploads(referenceAttachments, showToast);
+    }
+
+    var occasionNoteGuides = {
+        '': {
+            badge: 'Please select category',
+            selected: false,
+            details: 'Name, age, wishing message, date and who is wishing.',
+            placement: "Where the birthday person's photo, the heading, family photos and date should be (left, right, top, bottom)."
+        },
+        birthday: {
+            badge: 'Birthday',
+            selected: true,
+            details: 'Name, age, wishing message, date and who is wishing.',
+            placement: "Where the birthday person's photo, the heading, family photos and date should be (left, right, top, bottom)."
+        },
+        wedding: {
+            badge: 'Wedding / marriage',
+            selected: true,
+            details: 'Couple names, event name, date, time, venue and family names.',
+            placement: "Where the couple's photo, heading, family photos and venue details should be (left, right, top, bottom)."
+        },
+        festival: {
+            badge: 'Festival / celebration',
+            selected: true,
+            details: 'Greeting heading, wishing message, date, name and who is wishing.',
+            placement: 'Where the main photo, greeting heading, family or group photos and sender name should be (left, right, top, bottom).'
+        },
+        political: {
+            badge: 'Political party / public event',
+            selected: true,
+            details: 'Leader/candidate name, designation, party name, message/slogan, date and who is wishing.',
+            placement: 'Where the main portrait, party logo, leader photos, heading and sender details should be (left, right, top, bottom).'
+        },
+        business: {
+            badge: 'Business / promotion',
+            selected: true,
+            details: 'Business/shop name, offer or message, phone number, address and timings.',
+            placement: 'Where the logo, product or owner photo, heading, offer highlight and contact details should be (left, right, top, bottom).'
+        },
+        other: {
+            badge: 'Other event',
+            selected: true,
+            details: 'Heading, key names, message, date, venue/contact and who is wishing.',
+            placement: 'Where the main photo, heading, supporting photos and date should be (left, right, top, bottom).'
+        }
+    };
+
+    function initOccasionNote() {
+        var input = document.getElementById('eventType');
+        var track = document.getElementById('categoryCardsTrack');
+        var prevBtn = document.getElementById('categoryScrollPrev');
+        var nextBtn = document.getElementById('categoryScrollNext');
+        var selectedChip = document.getElementById('categorySelectedChip');
+        var badge = document.getElementById('aiNoteCategoryBadge');
+        var details = document.getElementById('aiNoteDetails');
+        var placement = document.getElementById('aiNotePlacement');
+        if (!input || !badge || !details || !placement) return;
+
+        var cards = track ? Array.from(track.querySelectorAll('.ai-category-card')) : [];
+
+        function updateNote() {
+            var value = input.value || '';
+            var guide = occasionNoteGuides[value] || occasionNoteGuides[''];
+            badge.textContent = guide.badge;
+            badge.classList.toggle('is-selected', guide.selected);
+            details.textContent = guide.details;
+            placement.textContent = guide.placement;
+
+            if (selectedChip) {
+                selectedChip.hidden = !guide.selected;
+                selectedChip.textContent = guide.selected ? guide.badge + ' attached' : '';
+            }
+
+            cards.forEach(function (card) {
+                var isActive = card.dataset.category === value && value !== '';
+                card.classList.toggle('active', isActive);
+                card.setAttribute('aria-pressed', isActive ? 'true' : 'false');
             });
         }
-        input.addEventListener('change', function () {
-            var files = Array.from(input.files);
-            input.value = '';
-            if (referenceAttachments.length + files.length > 8) {
-                showToast('Attach up to 8 reference images.'); return;
-            }
-            var total = referenceAttachments.reduce(function (sum, entry) { return sum + entry.file.size; }, 0);
-            for (var file of files) {
-                if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-                    showToast('Choose JPG, PNG or WebP images up to 10 MB each.'); return;
-                }
-                total += file.size;
-            }
-            if (total > 30 * 1024 * 1024) { showToast('Attachments must total 30 MB or less.'); return; }
-            files.forEach(function (file) {
-                referenceAttachments.push({ file: file, url: URL.createObjectURL(file) });
+
+        function updateScrollButtons() {
+            if (!track || !prevBtn || !nextBtn) return;
+            var maxScroll = track.scrollWidth - track.clientWidth;
+            prevBtn.hidden = track.scrollLeft <= 2;
+            nextBtn.hidden = maxScroll <= 2 || track.scrollLeft >= maxScroll - 2;
+        }
+
+        cards.forEach(function (card) {
+            card.addEventListener('click', function () {
+                var nextValue = card.dataset.category || '';
+                input.value = input.value === nextValue ? '' : nextValue;
+                updateNote();
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
             });
-            render();
         });
-        window.addEventListener('beforeunload', function () {
-            referenceAttachments.forEach(function (entry) { URL.revokeObjectURL(entry.url); });
-        });
+
+        if (track) {
+            track.addEventListener('scroll', updateScrollButtons, { passive: true });
+            window.addEventListener('resize', updateScrollButtons);
+            if (prevBtn) {
+                prevBtn.addEventListener('click', function () {
+                    track.scrollBy({ left: -240, behavior: 'smooth' });
+                });
+            }
+            if (nextBtn) {
+                nextBtn.addEventListener('click', function () {
+                    track.scrollBy({ left: 240, behavior: 'smooth' });
+                });
+            }
+            requestAnimationFrame(updateScrollButtons);
+        }
+
+        updateNote();
     }
 
     function initPromptCounter() {
@@ -469,18 +648,59 @@
     }
 
     /* ---- Reference Template Initialization & Unlink ---- */
+    var manualCanvasOverride = false;
+
+    function selectWideFlexCanvas() {
+        var wideBtn = document.querySelector('.aspect-ratio-option[data-ratio="16:9"]');
+        if (wideBtn) selectAspectRatio(wideBtn);
+    }
+
+    function syncCanvasPickerVisibility() {
+        var controls = document.getElementById('canvasPickerControls');
+        var toggleBtn = document.getElementById('toggleCanvasPickerBtn');
+        var badge = document.getElementById('ratioBadgeText');
+        var mode = (document.getElementById('generationModeInput') || {}).value || 'normal';
+        var isFlexMode = mode === 'flex';
+
+        if (!controls) return;
+        if (isFlexMode && !manualCanvasOverride) {
+            controls.hidden = true;
+            if (toggleBtn) {
+                toggleBtn.hidden = false;
+                toggleBtn.textContent = 'Change size';
+            }
+            if (badge) badge.textContent = 'Flex Wide (16:9)';
+        } else {
+            controls.hidden = false;
+            if (toggleBtn) {
+                toggleBtn.hidden = !isFlexMode;
+                toggleBtn.textContent = 'Hide options';
+            }
+            if (badge) badge.textContent = 'OpenAI ready';
+        }
+    }
+
+    function toggleManualCanvasPicker() {
+        manualCanvasOverride = !manualCanvasOverride;
+        syncCanvasPickerVisibility();
+    }
+
     function initReferenceTemplate() {
         var urlParams = new URLSearchParams(window.location.search);
         var urlImage = urlParams.get('ref_image') || document.getElementById('refImageInput').value;
         var urlTitle = urlParams.get('title') || document.getElementById('refTitleInput').value || urlParams.get('category');
         var urlCategory = urlParams.get('category') || document.getElementById('refCategoryInput').value;
+        var mode = (document.getElementById('generationModeInput') || {}).value || 'normal';
         
         if (urlImage && urlImage.trim() !== '') {
             var thumb = document.getElementById('refThumbImg');
             if (thumb) {
-                thumb.onload = function () { matchRatioToReference(thumb); };
+                thumb.onload = function () {
+                    var currentMode = (document.getElementById('generationModeInput') || {}).value || 'normal';
+                    if (currentMode !== 'flex') matchRatioToReference(thumb);
+                };
                 thumb.src = urlImage;
-                if (thumb.complete) matchRatioToReference(thumb);
+                if (thumb.complete && mode !== 'flex') matchRatioToReference(thumb);
             }
             document.getElementById('refImageInput').value = urlImage;
             var titleEl = document.getElementById('refTitleText');
@@ -490,6 +710,11 @@
             var container = document.getElementById('referenceCardContainer');
             if (container) container.style.display = 'flex';
         }
+        if (mode === 'flex') {
+            selectWideFlexCanvas();
+        }
+        manualCanvasOverride = false;
+        syncCanvasPickerVisibility();
     }
 
     function clearReferenceTemplate() {
@@ -498,15 +723,111 @@
         document.getElementById('refCategoryInput').value = '';
         var container = document.getElementById('referenceCardContainer');
         if (container) container.style.display = 'none';
+        manualCanvasOverride = false;
+        syncCanvasPickerVisibility();
         showToast('Reference template removed from prompt.');
+    }
+
+    var creditBalances = {
+        normal: Number({{ credits_available|default:"0" }}),
+        flex: Number({{ flex_credits_available|default:"0" }})
+    };
+
+    function syncGenerationModeUI() {
+        var modeInput = document.getElementById('generationModeInput');
+        var mode = modeInput ? modeInput.value : 'normal';
+        var buttons = document.querySelectorAll('.gen-mode-option');
+        buttons.forEach(function (btn) {
+            var isActive = btn.dataset.mode === mode;
+            btn.classList.toggle('active', isActive);
+            btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+
+        var normalBalEl = document.getElementById('modeNormalBalance');
+        var flexBalEl = document.getElementById('modeFlexBalance');
+        var heroCredEl = document.getElementById('heroCreditsDisplay');
+        var heroFlexEl = document.getElementById('heroFlexCreditsDisplay');
+        var legacyCredEl = document.getElementById('creditsDisplay');
+        if (normalBalEl) normalBalEl.textContent = creditBalances.normal;
+        if (flexBalEl) flexBalEl.textContent = creditBalances.flex;
+        if (heroCredEl) heroCredEl.textContent = creditBalances.normal;
+        if (heroFlexEl) heroFlexEl.textContent = creditBalances.flex;
+        if (legacyCredEl) {
+            legacyCredEl.textContent = creditBalances.normal;
+            legacyCredEl.style.color = creditBalances.normal > 0 ? '#10b981' : '#ef4444';
+        }
+
+        var normalBanner = document.getElementById('normalCreditBanner');
+        var flexBanner = document.getElementById('flexCreditBanner');
+        if (normalBanner) {
+            var showNormal = mode === 'normal' && creditBalances.normal <= 0;
+            normalBanner.hidden = !showNormal;
+            normalBanner.style.display = showNormal ? 'flex' : 'none';
+            if (showNormal) {
+                normalBanner.style.background = 'rgba(239, 68, 68, 0.08)';
+                normalBanner.style.border = '1px solid rgba(239, 68, 68, 0.25)';
+                normalBanner.style.borderRadius = '16px';
+                normalBanner.style.padding = '18px 24px';
+                normalBanner.style.marginBottom = '24px';
+                normalBanner.style.alignItems = 'center';
+                normalBanner.style.gap = '16px';
+            }
+        }
+        if (flexBanner) {
+            var showFlex = mode === 'flex' && creditBalances.flex <= 0;
+            flexBanner.hidden = !showFlex;
+            flexBanner.style.display = showFlex ? 'flex' : 'none';
+            if (showFlex) {
+                flexBanner.style.background = 'rgba(108, 92, 231, 0.08)';
+                flexBanner.style.border = '1px solid rgba(108, 92, 231, 0.25)';
+                flexBanner.style.borderRadius = '16px';
+                flexBanner.style.padding = '18px 24px';
+                flexBanner.style.marginBottom = '24px';
+                flexBanner.style.alignItems = 'center';
+                flexBanner.style.gap = '16px';
+            }
+        }
+
+        var btnLabel = document.getElementById('generateBtnLabel');
+        var btnCost = document.getElementById('generateBtnCost');
+        var noteActionLabel = document.getElementById('aiNoteActionLabel');
+        var generateBtn = document.getElementById('generatePosterBtn');
+        var actionText = mode === 'flex' ? 'Generate flex' : 'Generate poster';
+        if (btnLabel) btnLabel.textContent = actionText;
+        if (noteActionLabel) noteActionLabel.textContent = actionText;
+        if (btnCost) btnCost.textContent = mode === 'flex' ? '1 flex credit' : '1 credit';
+        if (generateBtn) {
+            var allowed = mode === 'flex' ? creditBalances.flex > 0 : creditBalances.normal > 0;
+            generateBtn.disabled = !allowed;
+        }
+        syncCanvasPickerVisibility();
+    }
+
+    function initGenerationModeToggle() {
+        var modeInput = document.getElementById('generationModeInput');
+        if (!modeInput) return;
+        document.querySelectorAll('.gen-mode-option').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var nextMode = btn.dataset.mode === 'flex' ? 'flex' : 'normal';
+                modeInput.value = nextMode;
+                manualCanvasOverride = false;
+                if (nextMode === 'flex') {
+                    selectWideFlexCanvas();
+                }
+                syncGenerationModeUI();
+            });
+        });
+        syncGenerationModeUI();
     }
 
     document.addEventListener('DOMContentLoaded', function() {
         initAspectRatioControls();
+        initReferenceTemplate();
+        initGenerationModeToggle();
+        initOccasionNote();
         initPromptCounter();
         initReferenceUpload();
         renderRgbPalette();
-        initReferenceTemplate();
         initAddRgbListener();
     });
 
@@ -552,7 +873,7 @@
                 '<div class="generation-loading-copy">' +
                 '<div class="ai-spinner"></div>' +
                 '<h4>Generating with OpenAI...</h4>' +
-                '<p>Composing your poster at the selected size.</p></div>';
+                '<p>Creating your cohesive poster design with reference likeness...</p></div>';
         }
 
         var csrfInput = document.querySelector('input[name="csrfmiddlewaretoken"]');
@@ -565,6 +886,8 @@
         formData.append('ref_image', refImage);
         formData.append('ref_title', refTitle);
         formData.append('ref_category', refCategory);
+        formData.append('event_type', document.getElementById('eventType').value);
+        formData.append('generation_mode', document.getElementById('generationModeInput') ? document.getElementById('generationModeInput').value : 'normal');
         referenceAttachments.forEach(function (entry) {
             formData.append('reference_images', entry.file);
         });
@@ -589,24 +912,18 @@
                         '';
                 }
                 if (data.credits_available !== undefined) {
-                    var credEl = document.getElementById('creditsDisplay');
-                    var heroCredEl = document.getElementById('heroCreditsDisplay');
-                    if (heroCredEl) heroCredEl.textContent = data.credits_available;
-                    if (credEl) {
-                        credEl.textContent = data.credits_available;
-                        if (data.credits_available <= 0) {
-                            credEl.style.color = '#ef4444';
-                            var genBtn = document.getElementById('generatePosterBtn');
-                            if (genBtn) genBtn.disabled = true;
-                        } else {
-                            credEl.style.color = '#10b981';
-                        }
-                    }
+                    creditBalances.normal = Number(data.credits_available);
                 }
+                if (data.flex_credits_available !== undefined) {
+                    creditBalances.flex = Number(data.flex_credits_available);
+                }
+                syncGenerationModeUI();
                 showToast(data.message || 'Poster generated with OpenAI!');
             } else {
                 var errTitle = data.error_code === 'safety_system_rejection' ? 'Content Safety Notice' : 'Generation failed';
-                renderGenerationError(data.message || 'Error generating the OpenAI image.', errTitle);
+                var errorMessage = data.message || 'Error generating the OpenAI image.';
+                if (data.request_id && errorMessage.indexOf(data.request_id) === -1) errorMessage += ' Request ID: ' + data.request_id;
+                renderGenerationError(errorMessage, errTitle);
                 showToast(data.message || 'Error generating poster.');
             }
         })
@@ -616,8 +933,7 @@
             showToast('Connection failed.');
         })
         .finally(function () {
-            var credits = Number((document.getElementById('heroCreditsDisplay') || {}).textContent || 0);
-            if (generateButton && credits > 0) generateButton.disabled = false;
+            syncGenerationModeUI();
         });
     }
 

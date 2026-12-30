@@ -36,7 +36,7 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         {{ design.uses_count }} uses
                     </span>
-                    <a href="{% url 'user_dashboard:ai_generation' %}?template_id={{ design.id }}&title={{ design.title|urlencode }}&ref_image={{ design.image_url|urlencode }}" class="btn btn-primary btn-sm">Use Template</a>
+                    <a href="{% url 'user_dashboard:ai_generation' %}?template_id={{ design.id }}&title={{ design.title|urlencode }}&ref_image={{ design.image_url|urlencode }}&mode=flex" class="btn btn-primary btn-sm">Use Template</a>
                 </div>
             </div>
         </div>

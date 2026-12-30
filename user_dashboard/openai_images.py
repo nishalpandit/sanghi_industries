@@ -2,12 +2,14 @@
 
 import base64
 import os
+import logging
 
 import requests
 from django.conf import settings
 
 
 OPENAI_IMAGES_URL = "https://api.openai.com/v1/images/generations"
+logger = logging.getLogger(__name__)
 
 
 class OpenAIImageError(Exception):
@@ -24,6 +26,11 @@ class OpenAIBillingQuotaError(OpenAIImageError):
 
 class OpenAISafetyError(OpenAIImageError):
     """Raised when OpenAI's content safety/moderation filter flags or rejects a prompt or image."""
+
+    def __init__(self, message, request_id=None, moderation_details=None):
+        super().__init__(message)
+        self.request_id = request_id
+        self.moderation_details = moderation_details or {}
 
 
 def generate_openai_image(prompt, size, safety_identifier=None, reference_image=None, reference_images=None):
@@ -44,6 +51,9 @@ def generate_openai_image(prompt, size, safety_identifier=None, reference_image=
 
     model = getattr(settings, "OPENAI_IMAGE_MODEL", "") or os.getenv("OPENAI_IMAGE_MODEL", "gpt-image-2.5-sunburst")
     quality = getattr(settings, "OPENAI_IMAGE_QUALITY", "") or os.getenv("OPENAI_IMAGE_QUALITY", "high")
+    moderation = getattr(settings, "OPENAI_IMAGE_MODERATION", "auto")
+    if moderation not in {"auto", "low"}:
+        raise OpenAIImageConfigurationError("OPENAI_IMAGE_MODERATION must be auto or low.")
 
     payload = {
         "model": model.strip(),
@@ -53,6 +63,7 @@ def generate_openai_image(prompt, size, safety_identifier=None, reference_image=
         "output_format": "png",
         "background": "opaque",
         "n": 1,
+        "moderation": moderation,
     }
     if safety_identifier:
         payload["safety_identifier"] = safety_identifier
@@ -91,6 +102,13 @@ def generate_openai_image(prompt, size, safety_identifier=None, reference_image=
         code = error.get("code")
         err_type = error.get("type")
         msg_lower = (message or "").lower()
+        request_id = response.headers.get("x-request-id")
+        logger.warning(
+            "OpenAI image request failed: status=%s code=%s type=%s request_id=%s model=%s",
+            response.status_code, code, err_type, request_id, model.strip(),
+        )
+        if error.get("moderation_details"):
+            logger.warning("OpenAI image moderation details: request_id=%s details=%s", request_id, error["moderation_details"])
 
         if code in ("credit_balance_exhausted", "insufficient_quota") or err_type == "insufficient_quota":
             raise OpenAIBillingQuotaError(
@@ -100,17 +118,17 @@ def generate_openai_image(prompt, size, safety_identifier=None, reference_image=
             )
 
         if (
-            code in ("safety_system_rejection", "content_policy_violation")
-            or err_type in ("safety_system_rejection", "content_policy_violation")
-            or "rejected by the safety system" in msg_lower
-            or "safety system" in msg_lower
-            or "content policy" in msg_lower
+            code in ("safety_system_rejection", "content_policy_violation", "moderation_blocked")
+            or err_type in ("safety_system_rejection", "content_policy_violation", "moderation_blocked")
+            or (not code and not err_type and (
+                "rejected by the safety system" in msg_lower
+                or "rejected as a result of our safety system" in msg_lower
+            ))
         ):
             raise OpenAISafetyError(
-                "Your request was rejected by OpenAI's safety system. "
-                "This usually happens when the description or uploaded photo contains real public figures, "
-                "politicians, sensitive words, or policy-restricted content. "
-                "Please simplify your description, remove sensitive names, or try with a different reference photo."
+                f"{message} No app generation credit was deducted.",
+                request_id=request_id,
+                moderation_details=error.get("moderation_details"),
             )
 
         raise OpenAIImageError(message)
