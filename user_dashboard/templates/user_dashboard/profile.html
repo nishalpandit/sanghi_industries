@@ -22,6 +22,7 @@
                 
                 <!-- Dynamic Avatar File Upload Form -->
                 <form id="avatarUploadForm" method="post" enctype="multipart/form-data" style="display:none;">
+                    {% csrf_token %}
                     <input type="hidden" name="action" value="update_avatar">
                     <input type="file" id="avatarFileInput" name="profile_picture" accept="image/*" onchange="document.getElementById('avatarUploadForm').submit();">
                 </form>
@@ -148,7 +149,10 @@
                             <div class="profile-field-value" style="font-size: 1.1rem; font-weight: 800; color: var(--text-main);">
                                 {{ subscription.plan_name|default:"Free" }} Plan
                                 <span style="font-size: 0.88rem; font-weight: 700; color: {% if subscription.credits_available > 0 %}#10b981{% else %}#ef4444{% endif %}; margin-left: 10px;">
-                                    ⚡ {{ subscription.credits_available|default:"0" }} AI Credit{{ subscription.credits_available|pluralize }}
+                                    ⚡ {{ subscription.credits_available|default:"0" }} Normal Credit{{ subscription.credits_available|pluralize }}
+                                </span>
+                                <span style="font-size: 0.88rem; font-weight: 700; color: {% if subscription.flex_credits_available > 0 %}#6c5ce7{% else %}#ef4444{% endif %}; margin-left: 10px;">
+                                    🎨 {{ subscription.flex_credits_available|default:"0" }} Flex Credit{{ subscription.flex_credits_available|pluralize }}
                                 </span>
                             </div>
                         </div>
@@ -184,6 +188,7 @@
         </div>
 
         <form method="post" action="{% url 'user_dashboard:profile' %}">
+            {% csrf_token %}
             <input type="hidden" name="action" value="update_profile">
             
             <div style="margin-bottom: 18px;">
