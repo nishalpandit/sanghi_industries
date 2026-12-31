@@ -164,12 +164,16 @@ class AuthView(APIView):
 
             otp_record_val = create_otp_record(mobile, action)
 
-            return Response({
+            payload = {
                 'success': True,
                 'message': f'{"Login" if user_exists else "Registration"} OTP sent successfully.',
                 'action': action,
                 'mobile_number': mobile,
-            })
+            }
+            if settings.DEBUG:
+                payload['otp'] = otp_record_val
+
+            return Response(payload)
 
         # ─── STEP 2: OTP provided → Verify OTP ───
         otp_record = OTPRecord.objects.filter(
