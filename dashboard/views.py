@@ -1149,7 +1149,10 @@ def subscriptions(request):
     
     active_subscriptions = Subscription.objects.filter(is_active=True, end_date__gt=timezone.now()).count()
     
-    recent_transactions = Transaction.objects.all().order_by('-created_at')[:10]
+    transactions_qs = Transaction.objects.select_related('profile__user').order_by('-created_at')
+    paginator = Paginator(transactions_qs, 20)
+    page_number = request.GET.get('page', 1)
+    recent_transactions = paginator.get_page(page_number)
     
     import json
     from dashboard.views import get_monthly_chart_data
@@ -1167,6 +1170,7 @@ def subscriptions(request):
         'mrr': mrr,
         'active_subscriptions': active_subscriptions,
         'recent_transactions': recent_transactions,
+        'page_obj': recent_transactions,
         'chart_data_json': json.dumps(chart_data),
     }
     return render(request, 'dashboard/pages/subscriptions.html', context)
