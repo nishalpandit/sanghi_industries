@@ -9,7 +9,6 @@ from django.contrib.auth.models import User
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Sum, Count, Q
-from django.db.models.functions import TruncDay
 from django.http import JsonResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.utils.timezone import make_aware
@@ -658,93 +657,6 @@ def users_export_csv(request):
 
 
 @role_required([ROLE_SUPERADMIN, ROLE_SUPPORT_LEAD])
-def api_analytics_data(request):
-    """
-    GET /admin-dashboard/api/analytics/?start_date=YYYY-MM-DD&end_date=YYYY-MM-DD
-    Returns JSON aggregates for Chart.js 4.4.0.
-    """
-    from master.models import TemplateCategory
-
-    now = timezone.now()
-    start_date_str = request.GET.get('start_date', '').strip()
-    end_date_str = request.GET.get('end_date', '').strip()
-
-    if start_date_str and end_date_str:
-        try:
-            start_date = make_aware(datetime.strptime(start_date_str, '%Y-%m-%d'))
-            end_date = make_aware(datetime.strptime(end_date_str, '%Y-%m-%d')) + timedelta(days=1)
-        except ValueError:
-            start_date = now - timedelta(days=30)
-            end_date = now
-    else:
-        start_date = now - timedelta(days=30)
-        end_date = now
-
-    # 1. Timeline: Daily Posters vs Signups
-    posters_daily = GeneratedPoster.objects.filter(
-        created_at__gte=start_date, created_at__lt=end_date, profile__is_deleted=False
-    ).annotate(day=TruncDay('created_at')).values('day').annotate(count=Count('id')).order_by('day')
-    posters_map = {item['day'].strftime('%Y-%m-%d'): item['count'] for item in posters_daily}
-
-    signups_daily = Profile.objects.filter(
-        created_at__gte=start_date, created_at__lt=end_date, is_deleted=False
-    ).annotate(day=TruncDay('created_at')).values('day').annotate(count=Count('id')).order_by('day')
-    signups_map = {item['day'].strftime('%Y-%m-%d'): item['count'] for item in signups_daily}
-
-    date_labels = []
-    posters_series = []
-    signups_series = []
-    curr = start_date
-    while curr < end_date:
-        d_str = curr.strftime('%Y-%m-%d')
-        label = curr.strftime('%d %b')
-        date_labels.append(label)
-        posters_series.append(posters_map.get(d_str, 0))
-        signups_series.append(signups_map.get(d_str, 0))
-        curr += timedelta(days=1)
-
-    # 2. Plan Distribution (strictly active subscriptions)
-    active_subs = Subscription.objects.filter(
-        is_active=True, end_date__gt=now, profile__is_deleted=False
-    ).values('plan_name').annotate(count=Count('id')).order_by('-count')
-    plan_labels = [s['plan_name'] for s in active_subs]
-    plan_counts = [s['count'] for s in active_subs]
-
-    # 3. Revenue / Transactions
-    revenue_daily = Transaction.objects.filter(
-        status='completed', created_at__gte=start_date, created_at__lt=end_date
-    ).annotate(day=TruncDay('created_at')).values('day').annotate(
-        total=Sum('amount'), count=Count('id')
-    ).order_by('day')
-    revenue_map = {item['day'].strftime('%Y-%m-%d'): float(item['total'] or 0) for item in revenue_daily}
-    revenue_series = []
-    curr = start_date
-    while curr < end_date:
-        d_str = curr.strftime('%Y-%m-%d')
-        revenue_series.append(revenue_map.get(d_str, 0.0))
-        curr += timedelta(days=1)
-
-    # 4. Category Popularity (Top 10)
-    top_categories = TemplateCategory.objects.filter(parent_category__isnull=True).annotate(
-        usage=Count('templates')
-    ).order_by('-usage')[:10]
-    cat_labels = [c.name for c in top_categories]
-    cat_counts = [c.usage for c in top_categories]
-
-    return JsonResponse({
-        'success': True,
-        'date_labels': date_labels,
-        'posters_series': posters_series,
-        'signups_series': signups_series,
-        'plan_labels': plan_labels,
-        'plan_counts': plan_counts,
-        'revenue_series': revenue_series,
-        'cat_labels': cat_labels,
-        'cat_counts': cat_counts,
-    })
-
-
-@role_required([ROLE_SUPERADMIN, ROLE_SUPPORT_LEAD])
 def brand_kits(request):
     from users.models import Profile, BrandKit
     from django.db.models import Count
@@ -970,107 +882,6 @@ def category_templates(request, category_id):
         'total_usage': total_usage,
     }
     return render(request, 'dashboard/pages/category_templates.html', context)
-
-@role_required([ROLE_SUPERADMIN, ROLE_SUPPORT_LEAD])
-def analytics(request):
-    import json
-    from datetime import datetime, timedelta
-    from django.utils import timezone
-    from django.db.models import Count, Avg
-    from django.db.models.functions import TruncDay
-    from dashboard.models import UserSession, AnalyticsEvent
-    
-    now = timezone.now()
-    thirty_days_ago = now - timedelta(days=30)
-    sixty_days_ago = now - timedelta(days=60)
-    seven_days_ago = now - timedelta(days=7)
-    
-    # Base QuerySets excluding admins
-    base_sessions = UserSession.objects.filter(user__is_staff=False, user__is_superuser=False)
-    base_events = AnalyticsEvent.objects.filter(user__is_staff=False, user__is_superuser=False)
-
-    # DAU Chart (Last 30 Days)
-    dau_qs = base_sessions.filter(start_time__gte=thirty_days_ago).annotate(day=TruncDay('start_time')).values('day').annotate(users=Count('user', distinct=True)).order_by('day')
-    dau_map = {item['day'].strftime('%d %b'): item['users'] for item in dau_qs}
-    
-    dau_labels = [(now - timedelta(days=i)).strftime('%d %b') for i in range(29, -1, -1)]
-    dau_data = [dau_map.get(label, 0) for label in dau_labels]
-    
-    daily_active_users = dau_data[-1] if dau_data else 0
-    yesterday_dau = dau_data[-2] if len(dau_data) > 1 else 0
-    dau_change = round(((daily_active_users - yesterday_dau) / yesterday_dau * 100), 1) if yesterday_dau else 0
-
-    # MAU
-    monthly_active_users = base_sessions.filter(start_time__gte=thirty_days_ago).aggregate(users=Count('user', distinct=True))['users'] or 0
-    last_month_mau = base_sessions.filter(start_time__gte=sixty_days_ago, start_time__lt=thirty_days_ago).aggregate(users=Count('user', distinct=True))['users'] or 0
-    monthly_active_users_change = round(((monthly_active_users - last_month_mau) / last_month_mau * 100), 1) if last_month_mau else 0
-
-    # Session Duration
-    avg_session_seconds = base_sessions.filter(start_time__gte=seven_days_ago).aggregate(avg=Avg('duration_seconds'))['avg'] or 0
-    avg_session_duration = f"{int(avg_session_seconds // 60)}m {int(avg_session_seconds % 60)}s"
-
-    session_qs = base_sessions.filter(start_time__gte=seven_days_ago).annotate(day=TruncDay('start_time')).values('day').annotate(avg=Avg('duration_seconds')).order_by('day')
-    session_map = {item['day'].strftime('%A')[:3]: item['avg'] for item in session_qs}
-    
-    session_labels = [(now - timedelta(days=i)).strftime('%A')[:3] for i in range(6, -1, -1)]
-    session_data = [round(session_map.get(label, 0)/60.0, 1) for label in session_labels]
-
-    # Poster Creation Stats (Last 7 Days)
-    poster_created_qs = base_events.filter(timestamp__gte=seven_days_ago, event_type='template_edit').annotate(day=TruncDay('timestamp')).values('day').annotate(c=Count('id')).order_by('day')
-    poster_export_qs = base_events.filter(timestamp__gte=seven_days_ago, event_type='poster_export').annotate(day=TruncDay('timestamp')).values('day').annotate(c=Count('id')).order_by('day')
-    
-    pc_map = {item['day'].strftime('%A')[:3]: item['c'] for item in poster_created_qs}
-    pe_map = {item['day'].strftime('%A')[:3]: item['c'] for item in poster_export_qs}
-    
-    poster_labels = session_labels
-    poster_created = [pc_map.get(l, 0) for l in poster_labels]
-    poster_exported = [pe_map.get(l, 0) for l in poster_labels]
-
-    # Feature Usage
-    feature_labels = ['Templates', 'Text Edit', 'Image Upload', 'Export', 'Sharing']
-    f_keys = ['feature_templates', 'feature_text_edit', 'feature_image_upload', 'feature_export', 'feature_sharing']
-    
-    feature_this_month = [base_events.filter(timestamp__gte=thirty_days_ago, event_type=k).count() for k in f_keys]
-    feature_last_month = [base_events.filter(timestamp__lt=thirty_days_ago, timestamp__gte=sixty_days_ago, event_type=k).count() for k in f_keys]
-        
-    # Conversion Funnel
-    funnel_labels = ['Site Visits', 'Sign Ups', 'Viewed Templates', 'Edited Templates', 'Exports']
-    f_events = ['site_visit', 'signup', 'template_view', 'template_edit', 'poster_export']
-    funnel_data = [base_events.filter(timestamp__gte=thirty_days_ago, event_type=e).count() for e in f_events]
-    
-    conversion_rate = round((funnel_data[-1] / funnel_data[0] * 100), 1) if funnel_data and funnel_data[0] > 0 else 0
-    last_funnel_data = [base_events.filter(timestamp__lt=thirty_days_ago, timestamp__gte=sixty_days_ago, event_type=e).count() for e in f_events]
-    last_conversion_rate = round((last_funnel_data[-1] / last_funnel_data[0] * 100), 1) if last_funnel_data and last_funnel_data[0] > 0 else 0
-    conversion_rate_change = round(conversion_rate - last_conversion_rate, 1)
-
-    context = {
-        'daily_active_users': daily_active_users,
-        'daily_active_users_change': dau_change,
-        'monthly_active_users': monthly_active_users,
-        'monthly_active_users_change': monthly_active_users_change,
-        'avg_session_duration': avg_session_duration,
-        'avg_session_duration_change': 0, # Could calculate this if needed
-        'conversion_rate': conversion_rate,
-        'conversion_rate_change': conversion_rate_change,
-        
-        'chart_dau_labels': json.dumps(dau_labels),
-        'chart_dau_data': json.dumps(dau_data),
-        
-        'chart_poster_labels': json.dumps(poster_labels),
-        'chart_poster_created': json.dumps(poster_created),
-        'chart_poster_exported': json.dumps(poster_exported),
-        
-        'chart_session_data': json.dumps(session_data),
-        
-        'chart_feature_labels': json.dumps(feature_labels),
-        'chart_feature_this': json.dumps(feature_this_month),
-        'chart_feature_last': json.dumps(feature_last_month),
-        
-        'chart_funnel_labels': json.dumps(funnel_labels),
-        'chart_funnel_data': json.dumps(funnel_data),
-    }
-    
-    return render(request, 'dashboard/pages/analytics.html', context)
 
 @role_required([ROLE_SUPERADMIN, ROLE_SUPPORT_LEAD])
 def subscriptions(request):
